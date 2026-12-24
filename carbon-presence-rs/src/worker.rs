@@ -212,7 +212,7 @@ pub fn spawn_worker(shared: Arc<SharedState>, ctx: Option<eframe::egui::Context>
             sys.refresh_cpu_usage();
             sys.refresh_memory();
             if last_scan.elapsed() >= Duration::from_secs(10) {
-                sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+                sys.refresh_processes(sysinfo::ProcessesToUpdate::All);
                 disks.refresh();
                 let mut apps: Vec<String> = Vec::new();
                 for proc_info in sys.processes().values() {
@@ -234,7 +234,7 @@ pub fn spawn_worker(shared: Arc<SharedState>, ctx: Option<eframe::egui::Context>
                 cached_apps = apps;
                 last_scan = Instant::now();
             } else {
-                sys.refresh_processes(sysinfo::ProcessesToUpdate::All, false);
+                sys.refresh_processes(sysinfo::ProcessesToUpdate::All);
             }
 
             let fg = os::foreground_window();
