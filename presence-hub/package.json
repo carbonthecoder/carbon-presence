@@ -1,0 +1,14 @@
+{
+  "name": "carbon-presence-hub",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Lightweight real-time presence, media router, and ListenBrainz scrobbler for Carbon Presence",
+  "scripts": {
+    "start": "node src/server.js",
+    "check": "node --check src/server.js && node --check src/config.js && node --check src/filters.js && node --check src/store.js && node --check src/scrobbler.js && node --check src/mediaResolver.js && node --check src/vpsStats.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

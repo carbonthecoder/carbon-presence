@@ -1,0 +1,3 @@
+psutil>=5.9.0
+# Optional GUI window (GTK + WebKitGTK):
+# pywebview>=5.0

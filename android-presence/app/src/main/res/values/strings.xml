@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_service_desc">Reads the movie, show, or anime title from allowed streaming apps like NetMirror and Pikashow when they do not publish media metadata.</string>
+</resources>

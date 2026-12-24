@@ -1,0 +1,17 @@
+services:
+  carbon-presence-hub:
+    build: .
+    container_name: carbon-presence-hub
+    restart: unless-stopped
+    ports:
+      - "8787:8787"
+    environment:
+      - PORT=8787
+      - HOST=0.0.0.0
+      - DATA_DIR=/app/data
+      - PUBLIC_HUB_URL=https://carbon.is-a.dev/presence
+      - ADMIN_TOKEN=${ADMIN_TOKEN:-change-me-admin-token}
+      - LISTENBRAINZ_USERNAME=${LISTENBRAINZ_USERNAME:-}
+      - LISTENBRAINZ_USER_TOKEN=${LISTENBRAINZ_USER_TOKEN:-}
+    volumes:
+      - ./data:/app/data
