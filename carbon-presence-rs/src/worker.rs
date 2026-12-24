@@ -291,11 +291,11 @@ pub fn spawn_worker(shared: Arc<SharedState>, ctx: Option<eframe::egui::Context>
                         tp.active_listen_sec += dt;
                     }
                     if dur >= 30.0 && !tp.scrobbled {
-                        let reached_end = m.position_sec >= (dur * 0.98).max(dur - 3.0);
-                        let listened_enough = tp.active_listen_sec >= dur * 0.90;
+                        let reached_end = m.position_sec >= (dur * 0.96).max(dur - 5.0);
+                        let listened_enough = tp.active_listen_sec.max(m.position_sec) >= (dur * 0.50).min(240.0).max(30.0);
                         let dur_ms = (tp.duration_sec * 1000.0).round() as u64;
                         let listened_ms = (tp.active_listen_sec * 1000.0).round() as u64;
-                        if reached_end && listened_enough {
+                        if m.playing && reached_end && listened_enough {
                             tp.scrobbled = true;
                             queue.push(json!({
                                 "key": tp.key,

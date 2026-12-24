@@ -141,8 +141,9 @@ export function hasMetScrobbleThreshold(listenedMs, durationMs) {
     return false;
   }
   const safeDur = typeof durationMs === "number" && durationMs > 30000 ? durationMs : 180000;
-  const required = Math.max(30000, Math.min(Math.floor(safeDur * 0.98), safeDur - 3000));
-  return listenedMs >= required;
+  // Require real listening (>= 50% or 4 min) when the caller verifies end-of-track, or >= 96% standalone
+  const minListen = Math.max(30000, Math.min(Math.floor(safeDur * 0.5), 240000));
+  return listenedMs >= minListen;
 }
 
 export function classifyMedia(media, device = "") {

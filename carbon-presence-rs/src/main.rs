@@ -121,9 +121,8 @@ fn main() {
     let shared = SharedState::new(cfg);
 
     #[cfg(windows)]
-    let (hw_accel, wgpu_options) = {
-        use eframe::egui_wgpu::{WgpuConfiguration, WgpuSetup, WgpuSetupCreateNew};
-        use eframe::wgpu::{Backends, DeviceType, Instance, InstanceDescriptor, PowerPreference};
+    let hw_accel = {
+        use eframe::wgpu::{Backends, DeviceType, Instance, InstanceDescriptor};
 
         let mut log = String::new();
         let inst = Instance::new(InstanceDescriptor {
@@ -144,38 +143,20 @@ fn main() {
         }
         if !has_hw {
             log.push_str("-> forcing DX12 WARP software adapter (HardwareAcceleration::Off)\n");
+            std::env::set_var("WGPU_BACKEND", "dx12");
+            std::env::set_var("WGPU_POWER_PREF", "none");
         }
         let _ = std::fs::write(config::data_dir().join("rust_gpu.log"), &log);
 
-        let mut setup = WgpuSetupCreateNew::without_display_handle();
         if has_hw {
-            setup.instance_descriptor.backends = Backends::DX12 | Backends::VULKAN;
-            setup.power_preference = PowerPreference::LowPower;
-            (
-                eframe::HardwareAcceleration::Preferred,
-                WgpuConfiguration {
-                    wgpu_setup: WgpuSetup::CreateNew(setup),
-                    ..Default::default()
-                },
-            )
+            eframe::HardwareAcceleration::Preferred
         } else {
-            setup.instance_descriptor.backends = Backends::DX12;
-            setup.power_preference = PowerPreference::None;
-            (
-                eframe::HardwareAcceleration::Off,
-                WgpuConfiguration {
-                    wgpu_setup: WgpuSetup::CreateNew(setup),
-                    ..Default::default()
-                },
-            )
+            eframe::HardwareAcceleration::Off
         }
     };
 
     #[cfg(not(windows))]
-    let (hw_accel, wgpu_options) = (
-        eframe::HardwareAcceleration::Preferred,
-        eframe::egui_wgpu::WgpuConfiguration::default(),
-    );
+    let hw_accel = eframe::HardwareAcceleration::Preferred;
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
@@ -183,7 +164,6 @@ fn main() {
             .with_inner_size([640.0, 760.0])
             .with_min_inner_size([520.0, 600.0]),
         hardware_acceleration: hw_accel,
-        wgpu_options,
         ..Default::default()
     };
 
