@@ -109,9 +109,9 @@ fn setup_tray(shared: Arc<SharedState>, ctx: egui::Context) -> Option<tray_icon:
     Some(tray)
 }
 
-fn main() -> eframe::Result<()> {
+fn main() {
     if !os::acquire_single_instance() {
-        return Ok(());
+        return;
     }
     let start_hidden = std::env::args().any(|a| a == "--minimized");
     let cfg = load_config();
@@ -128,7 +128,7 @@ fn main() -> eframe::Result<()> {
         ..Default::default()
     };
 
-    eframe::run_native(
+    let res = eframe::run_native(
         "Carbon Presence",
         options,
         Box::new(move |cc| {
@@ -142,5 +142,11 @@ fn main() -> eframe::Result<()> {
             spawn_worker(Arc::clone(&shared), Some(cc.egui_ctx.clone()));
             Ok(Box::new(CarbonApp::new(cc, shared, start_hidden)))
         }),
-    )
+    );
+
+    if let Err(e) = res {
+        let log_path = config::data_dir().join("rust_error.log");
+        let _ = std::fs::write(&log_path, format!("{e}\n"));
+        std::process::exit(1);
+    }
 }

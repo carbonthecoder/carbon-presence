@@ -571,8 +571,10 @@ impl eframe::App for CarbonApp {
                 });
             });
     }
+}
 
-    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+impl Drop for CarbonApp {
+    fn drop(&mut self) {
         self.shared.stop.store(true, Ordering::Relaxed);
         let u = self.shared.usage.lock().unwrap().clone();
         save_usage(&u);
