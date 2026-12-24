@@ -293,6 +293,8 @@ pub fn spawn_worker(shared: Arc<SharedState>, ctx: Option<eframe::egui::Context>
                     if dur >= 30.0 && !tp.scrobbled {
                         let reached_end = m.position_sec >= (dur * 0.98).max(dur - 3.0);
                         let listened_enough = tp.active_listen_sec >= dur * 0.90;
+                        let dur_ms = (tp.duration_sec * 1000.0).round() as u64;
+                        let listened_ms = (tp.active_listen_sec * 1000.0).round() as u64;
                         if reached_end && listened_enough {
                             tp.scrobbled = true;
                             queue.push(json!({
@@ -300,7 +302,8 @@ pub fn spawn_worker(shared: Arc<SharedState>, ctx: Option<eframe::egui::Context>
                                 "title": tp.title,
                                 "artist": tp.artist,
                                 "album": tp.album,
-                                "durationSec": tp.duration_sec as u64,
+                                "durationMs": dur_ms,
+                                "listenedMs": listened_ms.max(dur_ms),
                                 "completedAt": chrono::Utc::now().to_rfc3339(),
                             }));
                             if queue.len() > 200 {
@@ -417,13 +420,15 @@ pub fn spawn_worker(shared: Arc<SharedState>, ctx: Option<eframe::egui::Context>
                         "uptimeSeconds": uptime_sec,
                         "screenTime": screen_json,
                         "media": media.as_ref().map(|m| json!({
+                            "kind": "music",
                             "title": m.title,
                             "artist": m.artist,
                             "album": m.album,
                             "app": m.app,
-                            "playing": m.playing,
-                            "positionSec": m.position_sec,
-                            "durationSec": m.duration_sec,
+                            "isPlaying": m.playing,
+                            "isPaused": !m.playing,
+                            "progressMs": (m.position_sec * 1000.0).round() as u64,
+                            "durationMs": (m.duration_sec * 1000.0).round() as u64,
                         })),
                     });
                     if let Some(ref c) = first_completed {

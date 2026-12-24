@@ -249,7 +249,7 @@ export async function reconcileWithListenBrainz() {
     };
 
     for (const local of store.recentListens) {
-      if (Date.now() - (local.ts || 0) <= 6 * 60 * 1000) addEntry(local);
+      if (Date.now() - (local.ts || 0) <= 30 * 60 * 1000) addEntry(local);
     }
     for (const l of rawListens) {
       const m = l.track_metadata || {};
