@@ -120,11 +120,70 @@ fn main() {
     }
     let shared = SharedState::new(cfg);
 
+    #[cfg(windows)]
+    let (hw_accel, wgpu_options) = {
+        use eframe::egui_wgpu::{WgpuConfiguration, WgpuSetup, WgpuSetupCreateNew};
+        use eframe::wgpu::{Backends, DeviceType, Instance, InstanceDescriptor, PowerPreference};
+
+        let mut log = String::new();
+        let inst = Instance::new(InstanceDescriptor {
+            backends: Backends::DX12 | Backends::VULKAN | Backends::GL,
+            ..Default::default()
+        });
+        let adapters = inst.enumerate_adapters(Backends::DX12 | Backends::VULKAN | Backends::GL);
+        let mut has_hw = false;
+        for a in &adapters {
+            let info = a.get_info();
+            log.push_str(&format!("{:?} | {:?} | {}\n", info.backend, info.device_type, info.name));
+            if matches!(info.device_type, DeviceType::DiscreteGpu | DeviceType::IntegratedGpu)
+                && !info.name.to_lowercase().contains("hd graphics 3000")
+                && !info.name.to_lowercase().contains("basic render")
+            {
+                has_hw = true;
+            }
+        }
+        if !has_hw {
+            log.push_str("-> forcing DX12 WARP software adapter (HardwareAcceleration::Off)\n");
+        }
+        let _ = std::fs::write(config::data_dir().join("rust_gpu.log"), &log);
+
+        let mut setup = WgpuSetupCreateNew::without_display_handle();
+        if has_hw {
+            setup.instance_descriptor.backends = Backends::DX12 | Backends::VULKAN;
+            setup.power_preference = PowerPreference::LowPower;
+            (
+                eframe::HardwareAcceleration::Preferred,
+                WgpuConfiguration {
+                    wgpu_setup: WgpuSetup::CreateNew(setup),
+                    ..Default::default()
+                },
+            )
+        } else {
+            setup.instance_descriptor.backends = Backends::DX12;
+            setup.power_preference = PowerPreference::None;
+            (
+                eframe::HardwareAcceleration::Off,
+                WgpuConfiguration {
+                    wgpu_setup: WgpuSetup::CreateNew(setup),
+                    ..Default::default()
+                },
+            )
+        }
+    };
+
+    #[cfg(not(windows))]
+    let (hw_accel, wgpu_options) = (
+        eframe::HardwareAcceleration::Preferred,
+        eframe::egui_wgpu::WgpuConfiguration::default(),
+    );
+
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Carbon Presence")
             .with_inner_size([640.0, 760.0])
             .with_min_inner_size([520.0, 600.0]),
+        hardware_acceleration: hw_accel,
+        wgpu_options,
         ..Default::default()
     };
 
