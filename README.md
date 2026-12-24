@@ -4,18 +4,23 @@ Self-hosted, cross-device presence hub and native clients for Windows, Linux, An
 
 ## Components
 
-- presence-hub/ - Node.js REST, WebSocket, and SVG badge hub with Docker Compose setup
-- windows-presence/ - Windows tray app with WebView2 UI, Discord presence parser, game detection, and scrobble queue
-- linux-presence/ - Linux tray daemon with MPRIS media support, Discord parser, and systemd install script
-- ndroid-presence/ - Android and Android TV client with QR/6-digit pairing and media/Discord detection
+- `carbon-presence-rs/` - Native Rust desktop client (`eframe`/`egui`, Win32/SMTC, Linux support) compiled by GitHub Actions
+- `presence-hub/` - Node.js REST, WebSocket, and SVG badge hub with Docker Compose setup
+- `windows-presence/` - Legacy Python Windows client
+- `linux-presence/` - Legacy Python Linux daemon
+- `android-presence/` - Android and Android TV client with QR/6-digit pairing and media/Discord detection
+
+## Desktop binary downloads
+
+GitHub Actions builds `CarbonPresence-Windows.exe` and `carbon-presence-linux-x86_64` on every push touching `carbon-presence-rs/`. Open the **Actions** tab (or **Releases** on `v*` tags) to download the built binaries without installing Rust locally.
 
 ## Quick start (hub)
 
-`ash
+```bash
 cd presence-hub
 cp .env.example .env
 docker compose up -d
-`
+```
 
 ## License
 
