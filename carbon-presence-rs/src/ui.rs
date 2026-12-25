@@ -56,10 +56,10 @@ impl CarbonApp {
         visuals.selection.stroke = Stroke::new(1.0, Color32::from_rgb(10, 10, 10));
         ctx.set_visuals(visuals);
 
-        let mut style = (*ctx.style()).clone();
+        let mut style = (*ctx.global_style()).clone();
         style.spacing.item_spacing = Vec2::new(8.0, 8.0);
         style.spacing.button_padding = Vec2::new(10.0, 6.0);
-        ctx.set_style(style);
+        ctx.set_global_style(style);
 
         Self {
             shared,
