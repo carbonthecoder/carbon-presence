@@ -207,6 +207,10 @@ pub mod os {
         let info = session.GetPlaybackInfo().ok()?;
         let status = info.PlaybackStatus().ok()?;
         let playing = status == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
+        let paused = status == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Paused;
+        if !playing && !paused {
+            return None;
+        }
         let props = session.TryGetMediaPropertiesAsync().ok()?.get().ok()?;
         let title = props.Title().ok()?.to_string();
         if title.trim().is_empty() {

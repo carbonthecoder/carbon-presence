@@ -186,6 +186,7 @@ DEFAULT_CONFIG = {
     "snooze_until": 0.0,
     "allowed_apps": [
         "spotify.exe",
+        "metrolist.exe",
         "brave.exe",
         "chrome.exe",
         "msedge.exe",
@@ -198,7 +199,10 @@ DEFAULT_CONFIG = {
         "robloxplayerbeta.exe",
         "discord.exe",
     ],
-    "app_kinds": {},
+    "app_kinds": {
+        "metrolist.exe": "music",
+        "spotify.exe": "music",
+    },
 }
 
 GAME_PROCESS_ALIASES = {
@@ -257,7 +261,7 @@ LAUNCHER_EXCLUSIONS = [
 ]
 
 EDITOR_TITLES = ("code.exe", "cursor.exe", "antigravity.exe")
-MUSIC_APP_HINTS = ("spotify", "youtube.music", "youtube music", "apple.music", "tidal", "foobar", "aimp", "soundcloud")
+MUSIC_APP_HINTS = ("spotify", "metrolist", "youtube.music", "youtube music", "apple.music", "tidal", "foobar", "aimp", "soundcloud")
 VIDEO_APP_HINTS = ("vlc", "mpv", "netflix", "prime", "disney", "hotstar", "stremio", "plex", "kodi", "youtube", "chrome", "brave", "msedge", "firefox")
 
 
@@ -1057,6 +1061,7 @@ _cur_started_at_ms = None
 
 
 async def _fetch_smtc_media_async(cfg):
+    global _paused_track_key, _paused_track_at_ms, _suppressed_paused_key, _confirmed_playing_keys, _cur_track_key, _cur_started_at_ms
     mgr = await MediaSessionManager.request_async()
     sessions = list(mgr.get_sessions() or [])
     cur = mgr.get_current_session()
@@ -1079,14 +1084,17 @@ async def _fetch_smtc_media_async(cfg):
                 continue
             custom_kind = overrides.get(raw_id) or overrides.get(exe_match) or ""
             is_music = custom_kind == "music" or (
-                custom_kind != "watching" and ("spotify" in raw_id or any(k in raw_id for k in MUSIC_APP_HINTS))
+                custom_kind != "watching" and ("spotify" in raw_id or "metrolist" in raw_id or any(k in raw_id for k in MUSIC_APP_HINTS))
             )
-            score = (100 if status == 4 else 10) + (30 if "spotify" in raw_id else 20 if is_music else 10)
+            score = (100 if status == 4 else 10) + (30 if ("spotify" in raw_id or "metrolist" in raw_id) else 20 if is_music else 10)
             candidates.append((score, s, status, raw_id, is_music))
         except Exception:
             continue
 
     if not candidates:
+        _paused_track_key = None
+        _paused_track_at_ms = None
+        _cur_started_at_ms = None
         return None
     candidates.sort(key=lambda x: x[0], reverse=True)
     _, chosen, status, app_id, is_music = candidates[0]
@@ -1141,7 +1149,6 @@ async def _fetch_smtc_media_async(cfg):
         or (0 < dur_ms <= 36000)
     )
 
-    global _paused_track_key, _paused_track_at_ms, _suppressed_paused_key, _confirmed_playing_keys, _cur_track_key, _cur_started_at_ms
     track_key = f"{media_kind}:{artist}:{title}"
     paused_at_ms = None
     started_at_ms = None
@@ -1151,7 +1158,7 @@ async def _fetch_smtc_media_async(cfg):
         if _paused_track_key != track_key or _paused_track_at_ms is None:
             _paused_track_key = track_key
             _paused_track_at_ms = now_ms
-        if now_ms - _paused_track_at_ms >= 4 * 60 * 1000:
+        if now_ms - _paused_track_at_ms >= 2 * 60 * 1000:
             _suppressed_paused_key = track_key
             _paused_track_key = None
             _paused_track_at_ms = None

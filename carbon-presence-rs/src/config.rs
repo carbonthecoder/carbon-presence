@@ -86,6 +86,7 @@ pub fn default_allowed_apps() -> Vec<String> {
     #[cfg(windows)]
     let apps = [
         "spotify.exe",
+        "metrolist.exe",
         "brave.exe",
         "chrome.exe",
         "msedge.exe",
@@ -101,6 +102,7 @@ pub fn default_allowed_apps() -> Vec<String> {
     #[cfg(not(windows))]
     let apps = [
         "spotify",
+        "metrolist",
         "brave",
         "chrome",
         "firefox",
