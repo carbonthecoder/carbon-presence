@@ -186,7 +186,7 @@ struct TrackProgress {
     scrobbled: bool,
 }
 
-pub fn spawn_worker(shared: Arc<SharedState>, ctx: Option<eframe::egui::Context>) {
+pub fn spawn_worker(shared: Arc<SharedState>, ctx: Option<egui::Context>) {
     std::thread::spawn(move || {
         let mut sys = System::new_all();
         let mut disks = Disks::new_with_refreshed_list();

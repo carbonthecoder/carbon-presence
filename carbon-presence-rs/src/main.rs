@@ -10,7 +10,8 @@ use crate::config::load_config;
 use crate::platform::os;
 use crate::ui::CarbonApp;
 use crate::worker::{spawn_worker, SharedState};
-use eframe::egui;
+use egui::vec2;
+use egui_software_backend::SoftwareBackendAppConfiguration;
 use std::sync::Arc;
 
 #[cfg(windows)]
@@ -19,7 +20,6 @@ fn setup_tray(shared: Arc<SharedState>, ctx: egui::Context) -> Option<tray_icon:
     use tray_icon::menu::{Menu, MenuEvent, MenuItem};
     use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 
-    // Monochrome 16x16 square icon (white ring on dark bg)
     let size: usize = 16;
     let mut rgba = Vec::with_capacity(size * size * 4);
     for y in 0..size {
@@ -120,68 +120,18 @@ fn main() {
     }
     let shared = SharedState::new(cfg);
 
-    #[cfg(windows)]
-    let hw_accel = {
-        use eframe::wgpu::{Backends, DeviceType, Instance, InstanceDescriptor};
+    let settings = SoftwareBackendAppConfiguration::new()
+        .inner_size(Some(vec2(640.0, 760.0)))
+        .title(Some("Carbon Presence".to_string()));
 
-        let mut log = String::new();
-        let inst = Instance::new(InstanceDescriptor {
-            backends: Backends::DX12 | Backends::VULKAN | Backends::GL,
-            ..Default::default()
-        });
-        let adapters = inst.enumerate_adapters(Backends::DX12 | Backends::VULKAN | Backends::GL);
-        let mut has_hw = false;
-        for a in &adapters {
-            let info = a.get_info();
-            log.push_str(&format!("{:?} | {:?} | {}\n", info.backend, info.device_type, info.name));
-            if matches!(info.device_type, DeviceType::DiscreteGpu | DeviceType::IntegratedGpu)
-                && !info.name.to_lowercase().contains("hd graphics 3000")
-                && !info.name.to_lowercase().contains("basic render")
-            {
-                has_hw = true;
-            }
+    let res = egui_software_backend::run_app_with_software_backend(settings, move |ctx| {
+        #[cfg(windows)]
+        if let Some(t) = setup_tray(Arc::clone(&shared), ctx.clone()) {
+            std::mem::forget(t);
         }
-        if !has_hw {
-            log.push_str("-> forcing DX12 WARP software adapter (HardwareAcceleration::Off)\n");
-            std::env::set_var("WGPU_BACKEND", "dx12");
-            std::env::set_var("WGPU_POWER_PREF", "none");
-        }
-        let _ = std::fs::write(config::data_dir().join("rust_gpu.log"), &log);
-
-        if has_hw {
-            eframe::HardwareAcceleration::Preferred
-        } else {
-            eframe::HardwareAcceleration::Off
-        }
-    };
-
-    #[cfg(not(windows))]
-    let hw_accel = eframe::HardwareAcceleration::Preferred;
-
-    let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_title("Carbon Presence")
-            .with_inner_size([640.0, 760.0])
-            .with_min_inner_size([520.0, 600.0]),
-        hardware_acceleration: hw_accel,
-        ..Default::default()
-    };
-
-    let res = eframe::run_native(
-        "Carbon Presence",
-        options,
-        Box::new(move |cc| {
-            #[cfg(windows)]
-            let _tray = setup_tray(Arc::clone(&shared), cc.egui_ctx.clone());
-            // Keep tray handle alive by leaking once for process lifetime
-            #[cfg(windows)]
-            if let Some(t) = _tray {
-                std::mem::forget(t);
-            }
-            spawn_worker(Arc::clone(&shared), Some(cc.egui_ctx.clone()));
-            Ok(Box::new(CarbonApp::new(cc, shared, start_hidden)))
-        }),
-    );
+        spawn_worker(Arc::clone(&shared), Some(ctx.clone()));
+        CarbonApp::new(&ctx, shared, start_hidden)
+    });
 
     if let Err(e) = res {
         let log_path = config::data_dir().join("rust_error.log");

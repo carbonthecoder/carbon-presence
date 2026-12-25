@@ -1,7 +1,8 @@
 use crate::config::{default_discord_lines, save_config, save_usage, APP_VERSION};
 use crate::platform::os;
 use crate::worker::{pair_with_code, SharedState};
-use eframe::egui::{self, Color32, Margin, RichText, Rounding, Stroke, Vec2};
+use egui::{self, Color32, CornerRadius, Margin, RichText, Stroke, Vec2};
+use egui_software_backend::SoftwareBackend;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -37,7 +38,7 @@ pub struct CarbonApp {
 }
 
 impl CarbonApp {
-    pub fn new(cc: &eframe::CreationContext<'_>, shared: Arc<SharedState>, start_hidden: bool) -> Self {
+    pub fn new(ctx: &egui::Context, shared: Arc<SharedState>, start_hidden: bool) -> Self {
         let mut visuals = egui::Visuals::dark();
         visuals.panel_fill = BG;
         visuals.window_fill = BG;
@@ -53,12 +54,12 @@ impl CarbonApp {
         visuals.widgets.active.bg_stroke = Stroke::new(1.0, TEXT);
         visuals.selection.bg_fill = Color32::from_rgb(245, 245, 245);
         visuals.selection.stroke = Stroke::new(1.0, Color32::from_rgb(10, 10, 10));
-        cc.egui_ctx.set_visuals(visuals);
+        ctx.set_visuals(visuals);
 
-        let mut style = (*cc.egui_ctx.style()).clone();
+        let mut style = (*ctx.style()).clone();
         style.spacing.item_spacing = Vec2::new(8.0, 8.0);
         style.spacing.button_padding = Vec2::new(10.0, 6.0);
-        cc.egui_ctx.set_style(style);
+        ctx.set_style(style);
 
         Self {
             shared,
@@ -76,11 +77,11 @@ impl CarbonApp {
     }
 
     fn card<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
-        egui::Frame::none()
+        egui::Frame::new()
             .fill(CARD)
             .stroke(Stroke::new(1.0, BORDER))
-            .rounding(Rounding::same(2.0))
-            .inner_margin(Margin::same(12.0))
+            .corner_radius(CornerRadius::same(2))
+            .inner_margin(Margin::same(12))
             .show(ui, add)
             .inner
     }
@@ -508,8 +509,9 @@ impl CarbonApp {
     }
 }
 
-impl eframe::App for CarbonApp {
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+impl egui_software_backend::App for CarbonApp {
+    fn ui(&mut self, ui: &mut egui::Ui, _backend: &mut SoftwareBackend) {
+        let ctx = ui.ctx().clone();
         if self.start_hidden && !self.start_hidden_done {
             self.start_hidden_done = true;
             ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
@@ -531,12 +533,12 @@ impl eframe::App for CarbonApp {
 
         egui::TopBottomPanel::top("header")
             .frame(
-                egui::Frame::none()
+                egui::Frame::new()
                     .fill(BG)
-                    .inner_margin(Margin::symmetric(14.0, 10.0))
+                    .inner_margin(Margin::symmetric(14, 10))
                     .stroke(Stroke::new(1.0, BORDER)),
             )
-            .show(ctx, |ui| {
+            .show_inside(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new("■").color(TEXT).size(13.0));
                     ui.label(RichText::new("carbon presence").strong().size(15.0));
@@ -561,8 +563,8 @@ impl eframe::App for CarbonApp {
             });
 
         egui::CentralPanel::default()
-            .frame(egui::Frame::none().fill(BG).inner_margin(Margin::same(14.0)))
-            .show(ctx, |ui| {
+            .frame(egui::Frame::new().fill(BG).inner_margin(Margin::same(14)))
+            .show_inside(ui, |ui| {
                 egui::ScrollArea::vertical().show(ui, |ui| match self.tab {
                     Tab::Overview => self.draw_overview(ui),
                     Tab::Discord => self.draw_discord(ui),
