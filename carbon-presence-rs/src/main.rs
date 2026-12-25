@@ -130,7 +130,7 @@ fn main() {
             std::mem::forget(t);
         }
         spawn_worker(Arc::clone(&shared), Some(ctx.clone()));
-        CarbonApp::new(&ctx, shared, start_hidden)
+        CarbonApp::new(&ctx, Arc::clone(&shared), start_hidden)
     });
 
     if let Err(e) = res {
