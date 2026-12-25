@@ -39,19 +39,25 @@ pub struct CarbonApp {
 
 impl CarbonApp {
     pub fn new(ctx: &egui::Context, shared: Arc<SharedState>, start_hidden: bool) -> Self {
+        ctx.set_theme(egui::Theme::Dark);
         let mut visuals = egui::Visuals::dark();
         visuals.panel_fill = BG;
         visuals.window_fill = BG;
         visuals.extreme_bg_color = Color32::from_rgb(14, 14, 16);
+        visuals.faint_bg_color = Color32::from_rgb(18, 18, 20);
         visuals.override_text_color = Some(TEXT);
         visuals.widgets.noninteractive.bg_fill = CARD;
         visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, BORDER);
+        visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0, TEXT);
         visuals.widgets.inactive.bg_fill = Color32::from_rgb(18, 18, 20);
         visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, BORDER);
-        visuals.widgets.hovered.bg_fill = Color32::from_rgb(26, 26, 30);
+        visuals.widgets.inactive.fg_stroke = Stroke::new(1.0, TEXT);
+        visuals.widgets.hovered.bg_fill = Color32::from_rgb(28, 28, 32);
         visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, BORDER_HOVER);
-        visuals.widgets.active.bg_fill = Color32::from_rgb(36, 36, 40);
+        visuals.widgets.hovered.fg_stroke = Stroke::new(1.0, TEXT);
+        visuals.widgets.active.bg_fill = Color32::from_rgb(40, 40, 46);
         visuals.widgets.active.bg_stroke = Stroke::new(1.0, TEXT);
+        visuals.widgets.active.fg_stroke = Stroke::new(1.0, TEXT);
         visuals.selection.bg_fill = Color32::from_rgb(245, 245, 245);
         visuals.selection.stroke = Stroke::new(1.0, Color32::from_rgb(10, 10, 10));
         ctx.set_visuals(visuals);
@@ -512,6 +518,8 @@ impl CarbonApp {
 impl egui_software_backend::App for CarbonApp {
     fn ui(&mut self, ui: &mut egui::Ui, _backend: &mut SoftwareBackend) {
         let ctx = ui.ctx().clone();
+        // Force dark theme every frame so system light mode never washes out text
+        ctx.set_theme(egui::Theme::Dark);
         if self.start_hidden && !self.start_hidden_done {
             self.start_hidden_done = true;
             ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
