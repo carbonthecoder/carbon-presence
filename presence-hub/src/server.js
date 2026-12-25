@@ -279,7 +279,7 @@ function updateGamingStats(gameName, nowMs) {
       lastSeenAt: nowMs,
       device: "laptop",
     };
-  } else if (store.gamingState && nowMs - store.gamingState.lastSeenAt > 90000) {
+  } else if (store.gamingState) {
     store.gamingState = null;
   }
 }
