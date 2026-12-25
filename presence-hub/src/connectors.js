@@ -2,12 +2,105 @@
 // Every connector is opt-in via .env (or safe public query overrides),
 // cached in memory, and isolated so upstream failures never impact /v1/state.
 
+import fs from "node:fs";
+import path from "node:path";
 import tls from "node:tls";
+import { config } from "./config.js";
+import { fireWebhooks } from "./extras.js";
 
-const CACHE = new Map();
+const CACHE_FILE = path.join(config.dataDir, "connector_cache.json");
+const CONFIG_FILE = path.join(config.dataDir, "connectors.json");
 const DEFAULT_TTL_MS = 5 * 60 * 1000;
 
+function readJsonFile(file, fallback) {
+  try {
+    if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch {}
+  return fallback;
+}
+
+function writeJsonFile(file, data) {
+  try {
+    fs.mkdirSync(config.dataDir, { recursive: true });
+    const tmp = `${file}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(data));
+    fs.renameSync(tmp, file);
+  } catch {}
+}
+
+// Persistent runtime connector config: overrides .env without restarting PM2/Docker
+const RUNTIME_CFG = readJsonFile(CONFIG_FILE, {
+  env: {},
+  visibility: {},
+  customJson: { url: "", path: "", label: "Custom JSON" },
+  customRss: { url: "", limit: 5, label: "Custom RSS" },
+});
+
+// Persistent stale-while-revalidate cache
+const CACHE = new Map(Object.entries(readJsonFile(CACHE_FILE, {})));
+let cacheSaveTimer = null;
+function scheduleCacheSave() {
+  if (cacheSaveTimer) return;
+  cacheSaveTimer = setTimeout(() => {
+    cacheSaveTimer = null;
+    const obj = {};
+    for (const [k, v] of CACHE.entries()) {
+      obj[k] = v;
+    }
+    writeJsonFile(CACHE_FILE, obj);
+  }, 1500);
+}
+
+export function getConnectorConfig() {
+  return {
+    env: RUNTIME_CFG.env || {},
+    visibility: RUNTIME_CFG.visibility || {},
+    customJson: RUNTIME_CFG.customJson || { url: "", path: "", label: "Custom JSON" },
+    customRss: RUNTIME_CFG.customRss || { url: "", limit: 5, label: "Custom RSS" },
+  };
+}
+
+export function saveConnectorConfig(patch = {}) {
+  if (patch.env && typeof patch.env === "object") {
+    RUNTIME_CFG.env = { ...(RUNTIME_CFG.env || {}) };
+    for (const [k, v] of Object.entries(patch.env)) {
+      if (typeof v === "string") RUNTIME_CFG.env[k] = v.trim();
+    }
+  }
+  if (patch.visibility && typeof patch.visibility === "object") {
+    RUNTIME_CFG.visibility = { ...(RUNTIME_CFG.visibility || {}) };
+    for (const [k, v] of Object.entries(patch.visibility)) {
+      if (typeof v === "boolean") RUNTIME_CFG.visibility[k] = v;
+    }
+  }
+  if (patch.customJson && typeof patch.customJson === "object") {
+    RUNTIME_CFG.customJson = {
+      url: String(patch.customJson.url || "").trim(),
+      path: String(patch.customJson.path || "").trim(),
+      label: String(patch.customJson.label || "Custom JSON").trim().slice(0, 48),
+    };
+  }
+  if (patch.customRss && typeof patch.customRss === "object") {
+    RUNTIME_CFG.customRss = {
+      url: String(patch.customRss.url || "").trim(),
+      limit: Math.max(1, Math.min(20, Number(patch.customRss.limit) || 5)),
+      label: String(patch.customRss.label || "Custom RSS").trim().slice(0, 48),
+    };
+  }
+  writeJsonFile(CONFIG_FILE, RUNTIME_CFG);
+  return getConnectorConfig();
+}
+
+export function isConnectorPublic(id) {
+  if (RUNTIME_CFG.visibility && typeof RUNTIME_CFG.visibility[id] === "boolean") {
+    return RUNTIME_CFG.visibility[id];
+  }
+  return true;
+}
+
 function readEnv(key) {
+  const override = RUNTIME_CFG.env?.[key];
+  if (typeof override === "string" && override.trim()) return override.trim();
   return String(process.env[key] || "").trim();
 }
 
@@ -51,15 +144,61 @@ function safeParam(val, maxLen = 80) {
     .slice(0, maxLen);
 }
 
+function connectorSignature(id, data) {
+  try {
+    if (id === "uptime") {
+      return (data.monitors || []).map((m) => `${m.url}:${m.up ? 1 : 0}:${m.sslDaysLeft !== null && m.sslDaysLeft < 14 ? "ssl" : "ok"}`).join("|");
+    }
+    if (id === "duolingo") return `${data.streak}:${data.totalXp}`;
+    if (id === "letterboxd") return data.recent?.[0]?.title || "";
+    if (id === "github") return data.recentEvents?.[0]?.createdAt || "";
+    if (id === "steam") return data.currentGame || "";
+    if (id === "calendar") return data.status || "";
+    const copy = { ...data };
+    delete copy.updatedAt;
+    delete copy.cached;
+    delete copy.stale;
+    return JSON.stringify(copy).slice(0, 400);
+  } catch {
+    return "";
+  }
+}
+
 async function cached(key, ttlMs, loader) {
   const now = Date.now();
   const hit = CACHE.get(key);
   if (hit && hit.expiresAt > now) {
-    return { ...hit.data, cached: true };
+    return { ...hit.data, cached: true, stale: false };
   }
-  const data = await loader();
-  CACHE.set(key, { data, expiresAt: now + ttlMs });
-  return { ...data, cached: false };
+  const connectorId = key.split(":")[0];
+  try {
+    const data = await loader();
+    const prevSig = hit?.sig || "";
+    const nextSig = connectorSignature(connectorId, data);
+    CACHE.set(key, { data, expiresAt: now + ttlMs, sig: nextSig, storedAt: now });
+    scheduleCacheSave();
+    if (prevSig && nextSig && prevSig !== nextSig) {
+      fireWebhooks(`connector:${connectorId}`, data);
+      if (connectorId === "uptime") {
+        const down = (data.monitors || []).filter((m) => !m.up);
+        const lowSsl = (data.monitors || []).filter((m) => typeof m.sslDaysLeft === "number" && m.sslDaysLeft < 14);
+        if (down.length || lowSsl.length) {
+          fireWebhooks("uptime:alert", { down, lowSsl });
+        }
+      }
+    }
+    return { ...data, cached: false, stale: false };
+  } catch (err) {
+    if (hit && hit.data) {
+      return {
+        ...hit.data,
+        cached: true,
+        stale: true,
+        staleError: String(err?.message || err || "Upstream failed"),
+      };
+    }
+    throw err;
+  }
 }
 
 function checkTlsExpiryDays(hostname) {
@@ -129,12 +268,16 @@ export const CONNECTOR_SPECS = [
   { id: "weather", category: "life", name: "Weather", env: ["WEATHER_LAT", "WEATHER_LON"], ttlSec: 600, description: "Current temperature, wind speed, and condition code via Open-Meteo.", allowsUserOverride: false },
   { id: "localtime", category: "life", name: "Local time & sun", env: ["TIMEZONE"], ttlSec: 30, description: "Local clock, weekday, UTC offset, and daylight flag without GPS.", allowsUserOverride: false },
   { id: "crypto", category: "life", name: "Crypto", env: ["CRYPTO_IDS"], ttlSec: 120, description: "Live USD prices and 24-hour percent change via CoinGecko.", allowsUserOverride: false },
+  { id: "custom-json", category: "life", name: "Custom JSON", env: ["CUSTOM_JSON_URL"], ttlSec: 180, description: "Fetch any public JSON URL and extract a field using dot notation.", allowsUserOverride: false },
+  { id: "custom-rss", category: "life", name: "Custom RSS / Atom", env: ["CUSTOM_RSS_URL"], ttlSec: 600, description: "Parse any public RSS or Atom feed without writing code.", allowsUserOverride: false },
 ];
 
 export function listConnectors() {
   return CONNECTOR_SPECS.map((spec) => {
     const configured =
       spec.id === "localtime" ||
+      (spec.id === "custom-json" && Boolean(RUNTIME_CFG.customJson?.url || readEnv("CUSTOM_JSON_URL"))) ||
+      (spec.id === "custom-rss" && Boolean(RUNTIME_CFG.customRss?.url || readEnv("CUSTOM_RSS_URL"))) ||
       spec.env.some((k) => Boolean(readEnv(k)));
     return {
       id: spec.id,
@@ -142,8 +285,10 @@ export function listConnectors() {
       name: spec.name,
       description: spec.description,
       endpoint: `/v1/connectors/${spec.id}`,
+      svgEndpoint: `/v1/connectors/${spec.id}.svg`,
       env: spec.env,
       configured,
+      public: isConnectorPublic(spec.id),
       ttlSec: spec.ttlSec,
       allowsUserOverride: spec.allowsUserOverride,
     };
@@ -726,10 +871,13 @@ async function fetchCrypto(idsCsv) {
   return { connector: "crypto", coins, updatedAt: new Date().toISOString() };
 }
 
-export async function runConnector(id, searchParams) {
+export async function runConnector(id, searchParams, opts = {}) {
   const spec = CONNECTOR_SPECS.find((s) => s.id === id);
   if (!spec) {
     return { status: 404, body: { error: `Unknown connector '${id}'`, available: CONNECTOR_SPECS.map((c) => c.id) } };
+  }
+  if (!opts.isAdmin && !isConnectorPublic(id)) {
+    return { status: 403, body: { error: `Connector '${id}' is private`, connector: id } };
   }
   const qUser = spec.allowsUserOverride ? safeParam(searchParams.get("user") || "") : "";
   const ttlMs = (spec.ttlSec || DEFAULT_TTL_MS / 1000) * 1000;
@@ -920,6 +1068,37 @@ export async function runConnector(id, searchParams) {
         data = await cached(`crypto:${ids}`, ttlMs, () => fetchCrypto(ids));
         break;
       }
+      case "custom-json": {
+        const targetUrl = String(RUNTIME_CFG.customJson?.url || readEnv("CUSTOM_JSON_URL")).trim();
+        const dotPath = String(RUNTIME_CFG.customJson?.path || readEnv("CUSTOM_JSON_PATH")).trim();
+        const label = String(RUNTIME_CFG.customJson?.label || readEnv("CUSTOM_JSON_LABEL") || "Custom JSON").trim();
+        if (!/^https?:\/\//i.test(targetUrl)) {
+          return { status: 400, body: { error: "Configure customJson.url via POST /v1/connectors/config or CUSTOM_JSON_URL in .env" } };
+        }
+        data = await cached(`custom-json:${targetUrl}:${dotPath}`, ttlMs, async () => {
+          const json = await fetchJson(targetUrl);
+          const value = dotPath
+            ? dotPath.split(".").reduce((acc, seg) => (acc != null ? acc[seg] : undefined), json)
+            : json;
+          return { connector: "custom-json", label, path: dotPath || null, value: value ?? null, updatedAt: new Date().toISOString() };
+        });
+        break;
+      }
+      case "custom-rss": {
+        const feedUrl = String(RUNTIME_CFG.customRss?.url || readEnv("CUSTOM_RSS_URL")).trim();
+        const limit = Math.max(1, Math.min(20, Number(RUNTIME_CFG.customRss?.limit || readEnv("CUSTOM_RSS_LIMIT") || 5)));
+        const label = String(RUNTIME_CFG.customRss?.label || readEnv("CUSTOM_RSS_LABEL") || "Custom RSS").trim();
+        if (!/^https?:\/\//i.test(feedUrl)) {
+          return { status: 400, body: { error: "Configure customRss.url via POST /v1/connectors/config or CUSTOM_RSS_URL in .env" } };
+        }
+        data = await cached(`custom-rss:${feedUrl}:${limit}`, ttlMs, async () => ({
+          connector: "custom-rss",
+          label,
+          items: await fetchRssItems(feedUrl, limit),
+          updatedAt: new Date().toISOString(),
+        }));
+        break;
+      }
       default:
         return { status: 404, body: { error: "Connector not implemented" } };
     }
@@ -927,4 +1106,104 @@ export async function runConnector(id, searchParams) {
   } catch (err) {
     return { status: 502, body: { error: String(err?.message || err || "Connector failed"), connector: id } };
   }
+}
+
+export async function bundleConnectors(idsCsv, opts = {}) {
+  const ids = String(idsCsv || "")
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean)
+    .slice(0, 12);
+  const out = {};
+  const emptyParams = new URLSearchParams();
+  await Promise.all(
+    ids.map(async (id) => {
+      const res = await runConnector(id, emptyParams, opts);
+      out[id] = res.status === 200 ? res.body : { error: res.body?.error || "Unavailable", status: res.status };
+    })
+  );
+  return out;
+}
+
+function escSvg(s) {
+  return String(s || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function summarizeConnector(id, data) {
+  if (!data || data.error) return { label: id, title: "Unavailable", sub: data?.error || "Not configured" };
+  switch (id) {
+    case "anilist":
+      return {
+        label: "AniList",
+        title: data.watching?.[0]?.title || `${data.stats?.count ?? 0} anime completed`,
+        sub: data.watching?.[0]
+          ? `Episode ${data.watching[0].progress}${data.watching[0].episodes ? ` / ${data.watching[0].episodes}` : ""}`
+          : `${data.stats?.episodesWatched ?? 0} episodes watched`,
+      };
+    case "letterboxd":
+      return {
+        label: "Letterboxd",
+        title: data.recent?.[0]?.title || "No films yet",
+        sub: data.recent?.[0]?.rating ? `Rated ${data.recent[0].rating} / 5` : (data.recent?.[0]?.watchedDate || ""),
+      };
+    case "duolingo":
+      return { label: "Duolingo", title: `${data.streak ?? 0}-day streak`, sub: `${data.totalXp ?? 0} total XP` };
+    case "monkeytype":
+      return {
+        label: "Monkeytype",
+        title: `${data.personalBests?.["60s"]?.wpm ?? data.personalBests?.["30s"]?.wpm ?? 0} WPM`,
+        sub: `${data.completedTests ?? 0} tests completed`,
+      };
+    case "chess":
+      return {
+        label: "Chess",
+        title: `Rapid ${data.chesscom?.rapid ?? data.lichess?.rapid ?? "-"}`,
+        sub: `Blitz ${data.chesscom?.blitz ?? data.lichess?.blitz ?? "-"}`,
+      };
+    case "leetcode":
+      return {
+        label: "LeetCode",
+        title: `${data.solved?.all ?? 0} solved`,
+        sub: `E ${data.solved?.easy ?? 0} · M ${data.solved?.medium ?? 0} · H ${data.solved?.hard ?? 0}`,
+      };
+    case "codeforces":
+      return { label: "Codeforces", title: `${data.rating ?? "-"} (${data.rank || "unrated"})`, sub: `Max ${data.maxRating ?? "-"}` };
+    case "github":
+      return { label: "GitHub", title: `${data.publicRepos ?? 0} repos`, sub: `${data.followers ?? 0} followers` };
+    case "steam":
+      return { label: "Steam", title: data.currentGame || data.recentGames?.[0]?.name || "Idle", sub: data.persona || "" };
+    case "wakatime":
+    case "hackatime":
+      return { label: id === "wakatime" ? "WakaTime" : "Hackatime", title: data.totalText || "0 hrs", sub: data.languages?.[0]?.name || "Last 7 days" };
+    case "uptime": {
+      const total = data.monitors?.length || 0;
+      const up = (data.monitors || []).filter((m) => m.up).length;
+      return { label: "Uptime", title: `${up} / ${total} online`, sub: data.stale ? "Cached snapshot" : "Live check" };
+    }
+    case "weather":
+      return { label: data.location || "Weather", title: `${data.temperatureC ?? "-"}°C`, sub: `Humidity ${data.humidityPct ?? "-"}% · Wind ${data.windKmh ?? "-"} km/h` };
+    case "localtime":
+      return { label: data.location || "Local time", title: data.time || "", sub: data.weekday || "" };
+    case "minecraft":
+      return { label: "Minecraft", title: data.online ? `${data.playersOnline}/${data.playersMax} online` : "Offline", sub: data.host || "" };
+    case "custom-json":
+      return { label: data.label || "Custom JSON", title: String(data.value ?? "-").slice(0, 38), sub: data.path || "" };
+    default:
+      return { label: id, title: data.user || data.label || "Connected", sub: data.stale ? "Stale cache" : "Live data" };
+  }
+}
+
+export function renderConnectorSvg(id, data) {
+  const s = summarizeConnector(id, data);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="380" height="88" viewBox="0 0 380 88" role="img" aria-label="${escSvg(s.label)}: ${escSvg(s.title)}">
+  <rect width="380" height="88" rx="6" fill="#111111" stroke="#27272a" />
+  <rect x="16" y="18" width="6" height="6" fill="#f4f4f5" />
+  <text x="29" y="25" fill="#a1a1aa" font-family="ui-monospace, Menlo, monospace" font-size="11">${escSvg(s.label)}</text>
+  <text x="16" y="50" fill="#f4f4f5" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="600">${escSvg(String(s.title).slice(0, 36))}</text>
+  <text x="16" y="70" fill="#a1a1aa" font-family="ui-monospace, Menlo, monospace" font-size="11">${escSvg(String(s.sub).slice(0, 52))}</text>
+</svg>`;
 }

@@ -4,7 +4,14 @@ import http from "node:http";
 import path from "node:path";
 import { WebSocketServer } from "ws";
 import { config } from "./config.js";
-import { listConnectors, runConnector } from "./connectors.js";
+import {
+  bundleConnectors,
+  getConnectorConfig,
+  listConnectors,
+  renderConnectorSvg,
+  runConnector,
+  saveConnectorConfig,
+} from "./connectors.js";
 import {
   addWebhook,
   buildOpenApiSpec,
@@ -765,8 +772,13 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === "GET" && pathname === "/v1/state") {
+    const state = buildPublicState();
+    const includeCsv = url.searchParams.get("include") || "";
+    if (includeCsv.trim()) {
+      state.connectors = await bundleConnectors(includeCsv, { isAdmin: authorizeAdmin(req) });
+    }
     res.writeHead(200, { "Content-Type": "application/json" });
-    res.end(JSON.stringify(buildPublicState()));
+    res.end(JSON.stringify(state));
     return;
   }
 
@@ -1069,9 +1081,43 @@ const server = http.createServer(async (req, res) => {
     res.end(JSON.stringify({ connectors: listConnectors() }));
     return;
   }
+  if (req.method === "GET" && pathname === "/v1/connectors/config") {
+    if (!authorizeAdmin(req)) {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Unauthorized" }));
+      return;
+    }
+    res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    res.end(JSON.stringify(getConnectorConfig()));
+    return;
+  }
+  if (req.method === "POST" && pathname === "/v1/connectors/config") {
+    if (!authorizeAdmin(req)) {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Unauthorized" }));
+      return;
+    }
+    try {
+      const body = await readJsonBody(req);
+      const updated = saveConnectorConfig(body || {});
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ ok: true, config: updated }));
+    } catch {
+      res.writeHead(400, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Invalid JSON" }));
+    }
+    return;
+  }
+  if (req.method === "GET" && pathname.startsWith("/v1/connectors/") && pathname.endsWith(".svg")) {
+    const id = pathname.slice("/v1/connectors/".length, -4).split("/")[0].toLowerCase();
+    const result = await runConnector(id, url.searchParams, { isAdmin: authorizeAdmin(req) });
+    res.writeHead(result.status === 403 ? 403 : 200, { "Content-Type": "image/svg+xml; charset=utf-8", "Cache-Control": "no-cache" });
+    res.end(renderConnectorSvg(id, result.status === 200 ? result.body : { error: result.body?.error || "Unavailable" }));
+    return;
+  }
   if (req.method === "GET" && pathname.startsWith("/v1/connectors/")) {
     const id = pathname.slice("/v1/connectors/".length).split("/")[0].toLowerCase();
-    const result = await runConnector(id, url.searchParams);
+    const result = await runConnector(id, url.searchParams, { isAdmin: authorizeAdmin(req) });
     res.writeHead(result.status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
     res.end(JSON.stringify(result.body));
     return;
