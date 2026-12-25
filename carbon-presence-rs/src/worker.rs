@@ -355,11 +355,11 @@ pub fn spawn_worker(shared: Arc<SharedState>, ctx: Option<egui::Context>) {
                 let mut u = shared.usage.lock().unwrap();
                 u.tick(dt, active_app_label.as_deref(), active_game.as_deref(), is_idle);
                 let (top_opt, _) = u.top_app_week();
-                let gm: u64 = u.week_games.values().map(|v| (*v / 60.0) as u64).sum();
-                let sj = u.to_screen_time_json(active_app_label.as_deref());
+                let gm = u.week_game_minutes();
+                let sj = u.to_screen_time_json(active_app_label.as_deref(), active_game.as_deref());
                 (
-                    (u.today_seconds / 60.0) as u64,
-                    (u.week_seconds / 60.0) as u64,
+                    u.today_minutes(),
+                    u.week_minutes(),
                     gm,
                     top_opt.unwrap_or_default(),
                     u.last_played_game.clone().unwrap_or_default(),

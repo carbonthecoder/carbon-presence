@@ -954,8 +954,31 @@ _NON_GAME_RPC_NAMES = {
     "android studio", "sublime", "figma", "blender", "obs", "obs studio", "photoshop",
     "premiere", "after effects", "notion", "obsidian", "postman", "terminal",
     "powershell", "docker", "github desktop", "brave", "chrome", "firefox", "arc",
-    "edge", "slack",
+    "edge", "slack", "metrolist", "youtube music", "yt music", "apple music",
+    "soundcloud", "deezer", "tidal", "amazon music", "musicbee", "foobar2000",
+    "aimp", "winamp", "vlc", "mpv", "plex", "jellyfin", "kodi",
 }
+
+
+def _looks_like_song_rpc(name, details="", state="", app_id=""):
+    n = str(name or "").strip().lower()
+    if not n or n in _NON_GAME_RPC_NAMES:
+        return True
+    if str(app_id or "") == "1532437892318892144":
+        return True
+    # Metrolist & similar music RPC bridges often emit type=0 with song title as name
+    if any(tok in n for tok in ("feat.", " ft.", "(with ", " - slowed", "slowed + reverb", "nightcore", "official audio")):
+        return True
+    d_low = str(details or "").lower()
+    s_low = str(state or "").lower()
+    if any(tok in d_low or tok in s_low for tok in ("metrolist", "youtube music", "apple music", "spotify", "listening to")):
+        return True
+    cur_key = globals().get("_cur_track_key") or ""
+    if cur_key and ":" in cur_key:
+        cur_title = cur_key.split(":", 1)[1].strip().lower()
+        if cur_title and (n == cur_title or cur_title in n or n in cur_title):
+            return True
+    return False
 
 
 def get_discord_rpc_game():
@@ -973,14 +996,12 @@ def get_discord_rpc_game():
             payload = json.loads(resp.read().decode("utf-8"))
             for a in payload.get("data", {}).get("activities", []):
                 aname = str(a.get("name") or "").strip()
-                alow = aname.lower()
                 app_id_str = str(a.get("application_id") or "")
                 if (
                     a.get("type") == 0
                     and aname
-                    and alow not in _NON_GAME_RPC_NAMES
-                    and app_id_str != "1532437892318892144"
                     and a.get("id") != "spotify:1"
+                    and not _looks_like_song_rpc(aname, a.get("details"), a.get("state"), app_id_str)
                 ):
                     _cached_discord_game = aname
                     return _cached_discord_game
@@ -1299,7 +1320,7 @@ def update_screen_time(cfg, active_app, active_game, paused=False):
     if not paused:
         if _is_real_user_app(active_app):
             today_entry["apps"][active_app] = today_entry["apps"].get(active_app, 0.0) + elapsed
-        if active_game and str(active_game).strip().lower() not in ("prometheus", "discord", "spotify"):
+        if active_game and not _looks_like_song_rpc(active_game):
             today_entry["games"][active_game] = today_entry["games"].get(active_game, 0.0) + elapsed
             data["last_played_game"] = active_game
             data["last_played_at"] = int(now * 1000)

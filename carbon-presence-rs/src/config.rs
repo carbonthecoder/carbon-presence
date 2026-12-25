@@ -258,18 +258,29 @@ pub fn save_config(cfg: &AppConfig) {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(default)]
+pub struct DayUsage {
+    pub apps: HashMap<String, f64>,
+    pub games: HashMap<String, f64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(default)]
 pub struct UsageStore {
-    pub week_start: String,
-    pub today_date: String,
-    pub today_seconds: f64,
-    pub week_seconds: f64,
-    pub today_apps: HashMap<String, f64>,
-    pub week_apps: HashMap<String, f64>,
-    pub week_games: HashMap<String, f64>,
+    pub date: String,
+    pub daily_history: HashMap<String, DayUsage>,
     pub last_played_game: Option<String>,
-    pub last_played_at: Option<String>,
-    #[serde(flatten)]
-    pub extra: HashMap<String, serde_json::Value>,
+    pub last_played_at: Option<serde_json::Value>,
+    // Legacy Rust v3.0 fields for seamless migration
+    #[serde(skip_serializing)]
+    pub week_start: String,
+    #[serde(skip_serializing)]
+    pub today_date: String,
+    #[serde(skip_serializing)]
+    pub today_apps: HashMap<String, f64>,
+    #[serde(skip_serializing)]
+    pub week_apps: HashMap<String, f64>,
+    #[serde(skip_serializing)]
+    pub week_games: HashMap<String, f64>,
 }
 
 pub fn current_week_start_sunday() -> String {
@@ -283,77 +294,286 @@ pub fn today_ymd() -> String {
     Local::now().format("%Y-%m-%d").to_string()
 }
 
+fn cutoff_ymd(days_ago: i64) -> String {
+    (Local::now().date_naive() - chrono::Duration::days(days_ago))
+        .format("%Y-%m-%d")
+        .to_string()
+}
+
+fn is_real_user_app(name: &str) -> bool {
+    let n = name.trim().to_lowercase();
+    if n.is_empty() {
+        return false;
+    }
+    !matches!(
+        n.as_str(),
+        "desktop"
+            | "none"
+            | "program manager"
+            | "lockapp"
+            | "searchhost"
+            | "applicationframehost"
+            | "shellexperiencehost"
+            | "desktop window manager"
+            | "taskmgr"
+            | "explorer"
+    )
+}
+
+fn is_known_game_name(name: &str) -> bool {
+    let n = name.to_lowercase();
+    [
+        "roblox",
+        "endfield",
+        "genshin",
+        "star rail",
+        "zenless",
+        "valorant",
+        "counter-strike",
+        "cs2",
+        "grand theft auto",
+        "gta",
+        "elden ring",
+        "cyberpunk",
+        "minecraft",
+        "wuthering",
+        "fortnite",
+        "overwatch",
+        "rocket league",
+        "terraria",
+        "stardew",
+        "hollow knight",
+        "palworld",
+        "osu!",
+        "apex",
+        "where winds meet",
+    ]
+    .iter()
+    .any(|g| n.contains(g))
+}
+
 impl UsageStore {
     pub fn ensure_buckets(&mut self) {
-        let week = current_week_start_sunday();
         let today = today_ymd();
-        if self.week_start != week {
-            self.week_start = week;
-            self.week_seconds = 0.0;
+        let cutoff_35 = cutoff_ymd(35);
+
+        // Migrate legacy Rust flat format into Python-compatible daily_history
+        if self.daily_history.is_empty() && (!self.today_apps.is_empty() || !self.week_apps.is_empty() || !self.week_games.is_empty()) {
+            let td = if !self.today_date.is_empty() {
+                self.today_date.clone()
+            } else {
+                today.clone()
+            };
+            let entry = self.daily_history.entry(td).or_default();
+            for (k, v) in self.today_apps.drain() {
+                if is_real_user_app(&k) {
+                    *entry.apps.entry(k).or_insert(0.0) += v;
+                }
+            }
+            for (k, v) in self.week_games.drain() {
+                *entry.games.entry(k).or_insert(0.0) += v;
+            }
             self.week_apps.clear();
-            self.week_games.clear();
         }
-        if self.today_date != today {
-            self.today_date = today;
-            self.today_seconds = 0.0;
-            self.today_apps.clear();
-        }
+
+        self.daily_history.retain(|k, _| k.as_str() >= cutoff_35.as_str());
+        self.date = today.clone();
+        self.daily_history.entry(today).or_default();
     }
 
     pub fn tick(&mut self, dt_sec: f64, active_app: Option<&str>, active_game: Option<&str>, is_idle: bool) {
         self.ensure_buckets();
         let clamped = dt_sec.clamp(0.0, 15.0);
+        let today = self.date.clone();
+        let entry = self.daily_history.entry(today).or_default();
         if !is_idle {
-            self.today_seconds += clamped;
-            self.week_seconds += clamped;
             if let Some(app) = active_app {
-                if !app.is_empty() {
-                    *self.today_apps.entry(app.to_string()).or_insert(0.0) += clamped;
-                    *self.week_apps.entry(app.to_string()).or_insert(0.0) += clamped;
+                if is_real_user_app(app) {
+                    *entry.apps.entry(app.to_string()).or_insert(0.0) += clamped;
                 }
             }
         }
         if let Some(game) = active_game {
-            if !game.is_empty() {
-                *self.week_games.entry(game.to_string()).or_insert(0.0) += clamped;
+            let gl = game.trim().to_lowercase();
+            if !gl.is_empty() && gl != "spotify" && gl != "discord" && gl != "prometheus" && gl != "metrolist" {
+                *entry.games.entry(game.to_string()).or_insert(0.0) += clamped;
                 self.last_played_game = Some(game.to_string());
-                self.last_played_at = Some(chrono::Utc::now().to_rfc3339());
+                self.last_played_at = Some(serde_json::json!(chrono::Utc::now().timestamp_millis()));
             }
         }
     }
 
-    pub fn top_app_week(&self) -> (Option<String>, u64) {
-        self.week_apps
+    pub fn today_seconds(&self) -> f64 {
+        self.daily_history
+            .get(&today_ymd())
+            .map(|d| d.apps.iter().filter(|(k, _)| is_real_user_app(k)).map(|(_, v)| *v).sum())
+            .unwrap_or(0.0)
+    }
+
+    pub fn week_seconds(&self) -> f64 {
+        let week = current_week_start_sunday();
+        self.daily_history
             .iter()
-            .max_by(|a, b| a.1.total_cmp(b.1))
+            .filter(|(k, _)| k.as_str() >= week.as_str())
+            .flat_map(|(_, d)| d.apps.iter())
+            .filter(|(k, _)| is_real_user_app(k))
+            .map(|(_, v)| *v)
+            .sum()
+    }
+
+    pub fn today_minutes(&self) -> u64 {
+        (self.today_seconds() / 60.0) as u64
+    }
+
+    pub fn week_minutes(&self) -> u64 {
+        (self.week_seconds() / 60.0) as u64
+    }
+
+    pub fn week_game_minutes(&self) -> u64 {
+        let week = current_week_start_sunday();
+        let sec: f64 = self
+            .daily_history
+            .iter()
+            .filter(|(k, _)| k.as_str() >= week.as_str())
+            .flat_map(|(_, d)| d.games.values())
+            .sum();
+        (sec / 60.0) as u64
+    }
+
+    pub fn month_game_minutes(&self) -> u64 {
+        let cutoff = cutoff_ymd(29);
+        let sec: f64 = self
+            .daily_history
+            .iter()
+            .filter(|(k, _)| k.as_str() >= cutoff.as_str())
+            .flat_map(|(_, d)| d.games.values())
+            .sum();
+        (sec / 60.0) as u64
+    }
+
+    pub fn streak_days(&self) -> u64 {
+        let mut streak: u64 = 0;
+        for off in 0..60i64 {
+            let d_chk = cutoff_ymd(off);
+            let total: f64 = self
+                .daily_history
+                .get(&d_chk)
+                .map(|e| e.apps.values().sum::<f64>() + e.games.values().sum::<f64>())
+                .unwrap_or(0.0);
+            if total >= 60.0 {
+                streak += 1;
+            } else if off == 0 {
+                continue;
+            } else {
+                break;
+            }
+        }
+        streak
+    }
+
+    pub fn top_app_week(&self) -> (Option<String>, u64) {
+        let week = current_week_start_sunday();
+        let mut totals: HashMap<String, f64> = HashMap::new();
+        for (d, entry) in &self.daily_history {
+            if d.as_str() >= week.as_str() {
+                for (k, v) in &entry.apps {
+                    if is_real_user_app(k) {
+                        *totals.entry(k.clone()).or_insert(0.0) += *v;
+                    }
+                }
+            }
+        }
+        let non_game = totals
+            .iter()
+            .filter(|(k, _)| !is_known_game_name(k))
+            .max_by(|a, b| a.1.total_cmp(b.1));
+        let chosen = non_game.or_else(|| totals.iter().max_by(|a, b| a.1.total_cmp(b.1)));
+        chosen
             .map(|(k, v)| (Some(k.clone()), (*v / 60.0) as u64))
             .unwrap_or((None, 0))
     }
 
-    pub fn to_screen_time_json(&self, active_app: Option<&str>) -> serde_json::Value {
+    pub fn to_screen_time_json(&self, active_app: Option<&str>, active_game: Option<&str>) -> serde_json::Value {
+        let today_min = self.today_minutes();
+        let week_sec = self.week_seconds();
+        let week_min = (week_sec / 60.0) as u64;
         let (top_app, top_mins) = self.top_app_week();
-        let mut game_minutes_week: u64 = 0;
-        for v in self.week_games.values() {
-            game_minutes_week += (*v / 60.0) as u64;
-        }
+        let week_game_min = self.week_game_minutes();
+        let month_game_min = self.month_game_minutes();
+        let today_key = today_ymd();
+        let week_start = current_week_start_sunday();
+
+        let active_game_today_sec: f64 = active_game
+            .and_then(|g| {
+                self.daily_history.get(&today_key).map(|e| {
+                    e.games
+                        .iter()
+                        .filter(|(k, _)| k.eq_ignore_ascii_case(g))
+                        .map(|(_, v)| *v)
+                        .sum()
+                })
+            })
+            .unwrap_or(0.0);
+        let active_game_week_sec: f64 = active_game
+            .map(|g| {
+                self.daily_history
+                    .iter()
+                    .filter(|(k, _)| k.as_str() >= week_start.as_str())
+                    .flat_map(|(_, e)| e.games.iter())
+                    .filter(|(k, _)| k.eq_ignore_ascii_case(g))
+                    .map(|(_, v)| *v)
+                    .sum()
+            })
+            .unwrap_or(0.0);
+
+        let today_text = if today_min >= 60 {
+            format!("{}h {:02}m screen time today", today_min / 60, today_min % 60)
+        } else {
+            format!("{today_min}m screen time today")
+        };
+        let week_hours = format!(
+            "{}h {:02}m this week",
+            (week_sec as u64) / 3600,
+            ((week_sec as u64) % 3600) / 60
+        );
+        let resolved_active_app = active_app
+            .filter(|a| is_real_user_app(a))
+            .map(String::from)
+            .or_else(|| top_app.clone());
+
         serde_json::json!({
-            "active_app": active_app,
-            "today_minutes": (self.today_seconds / 60.0) as u64,
-            "week_minutes": (self.week_seconds / 60.0) as u64,
-            "week_start": self.week_start,
+            "active_app": resolved_active_app,
+            "today_minutes": today_min,
+            "today_text": today_text,
+            "week_minutes": week_min,
+            "week_hours": week_hours,
+            "week_start": week_start,
             "most_used": top_app,
+            "most_used_week_minutes": top_mins,
             "most_used_minutes": top_mins,
-            "game_minutes_week": game_minutes_week,
+            "week_game_minutes": week_game_min,
+            "month_game_minutes": month_game_min,
+            "game_minutes_week": week_game_min,
+            "active_game_today_minutes": (active_game_today_sec / 60.0) as u64,
+            "active_game_week_minutes": (active_game_week_sec / 60.0) as u64,
             "last_played_game": self.last_played_game,
             "last_played_at": self.last_played_at,
+            "streak_days": self.streak_days(),
         })
     }
 }
 
 pub fn load_usage() -> UsageStore {
-    let mut store = fs::read_to_string(usage_path())
-        .ok()
-        .and_then(|s| serde_json::from_str::<UsageStore>(&s).ok())
+    let primary = usage_path();
+    let bak = primary.with_extension("json.bak");
+    let mut store = [primary, bak]
+        .into_iter()
+        .find_map(|p| {
+            fs::read_to_string(&p)
+                .ok()
+                .and_then(|s| serde_json::from_str::<UsageStore>(s.trim_start_matches('\u{feff}')).ok())
+                .filter(|u| !u.daily_history.is_empty() || !u.today_apps.is_empty() || !u.week_apps.is_empty())
+        })
         .unwrap_or_default();
     store.ensure_buckets();
     store
@@ -361,10 +581,17 @@ pub fn load_usage() -> UsageStore {
 
 pub fn save_usage(store: &UsageStore) {
     let path = usage_path();
+    let bak = path.with_extension("json.bak");
     if let Ok(json) = serde_json::to_string_pretty(store) {
         let tmp = path.with_extension("json.tmp");
-        if fs::write(&tmp, json).is_ok() {
-            let _ = fs::rename(&tmp, &path);
+        if let Ok(mut f) = fs::File::create(&tmp) {
+            use std::io::Write;
+            if f.write_all(json.as_bytes()).is_ok() && f.sync_all().is_ok() {
+                drop(f);
+                if fs::rename(&tmp, &path).is_ok() {
+                    let _ = fs::write(&bak, json.as_bytes());
+                }
+            }
         }
     }
 }
