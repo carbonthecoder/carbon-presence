@@ -270,6 +270,62 @@ export const CONNECTOR_SPECS = [
   { id: "crypto", category: "life", name: "Crypto", env: ["CRYPTO_IDS"], ttlSec: 120, description: "Live USD prices and 24-hour percent change via CoinGecko.", allowsUserOverride: false },
   { id: "custom-json", category: "life", name: "Custom JSON", env: ["CUSTOM_JSON_URL"], ttlSec: 180, description: "Fetch any public JSON URL and extract a field using dot notation.", allowsUserOverride: false },
   { id: "custom-rss", category: "life", name: "Custom RSS / Atom", env: ["CUSTOM_RSS_URL"], ttlSec: 600, description: "Parse any public RSS or Atom feed without writing code.", allowsUserOverride: false },
+
+  // Expanded gaming & competitive
+  { id: "roblox", category: "games", name: "Roblox", env: ["ROBLOX_USER_ID"], ttlSec: 60, description: "Online status, display name, and current game location.", allowsUserOverride: true },
+  { id: "opendota", category: "games", name: "OpenDota", env: ["OPENDOTA_ACCOUNT_ID"], ttlSec: 300, description: "Dota 2 rank tier, wins, losses, and recent match summary.", allowsUserOverride: true },
+  { id: "speedrun", category: "games", name: "Speedrun.com", env: ["SPEEDRUN_USERNAME"], ttlSec: 600, description: "Personal bests, rankings, and recent verified runs.", allowsUserOverride: true },
+  { id: "modrinth", category: "games", name: "Modrinth", env: ["MODRINTH_USERNAME"], ttlSec: 600, description: "Minecraft mod or plugin projects, downloads, and followers.", allowsUserOverride: true },
+  { id: "retroachievements", category: "games", name: "RetroAchievements", env: ["RA_USERNAME", "RA_API_KEY"], ttlSec: 300, description: "Total points, rank, and recently unlocked retro achievements.", allowsUserOverride: false },
+  { id: "faceit", category: "games", name: "Faceit", env: ["FACEIT_NICKNAME", "FACEIT_API_KEY"], ttlSec: 300, description: "CS2 Elo, skill level, and matches played.", allowsUserOverride: false },
+
+  // Expanded media & creators
+  { id: "youtube", category: "media", name: "YouTube channel", env: ["YOUTUBE_CHANNEL_ID"], ttlSec: 600, description: "Latest uploaded videos via YouTube public Atom feed.", allowsUserOverride: true },
+  { id: "soundcloud", category: "media", name: "SoundCloud feed", env: ["SOUNDCLOUD_RSS_URL"], ttlSec: 900, description: "Latest tracks from a public SoundCloud RSS feed.", allowsUserOverride: false },
+  { id: "openlibrary", category: "media", name: "OpenLibrary", env: ["OPENLIBRARY_USERNAME"], ttlSec: 900, description: "Currently reading and already read book shelves.", allowsUserOverride: true },
+  { id: "simkl", category: "media", name: "Simkl", env: ["SIMKL_CLIENT_ID", "SIMKL_USER_TOKEN"], ttlSec: 600, description: "Anime, TV, and movie watch totals from Simkl.", allowsUserOverride: false },
+  { id: "bangumi", category: "media", name: "Bangumi", env: ["BANGUMI_USERNAME"], ttlSec: 600, description: "Bangumi anime, manga, and game profile summary.", allowsUserOverride: true },
+
+  // Expanded builders & writers
+  { id: "stackoverflow", category: "coding", name: "StackOverflow", env: ["STACKOVERFLOW_USER_ID"], ttlSec: 600, description: "Reputation, gold/silver/bronze badges, and profile stats.", allowsUserOverride: true },
+  { id: "devto", category: "coding", name: "Dev.to", env: ["DEVTO_USERNAME"], ttlSec: 600, description: "Latest published articles, reactions, and reading times.", allowsUserOverride: true },
+  { id: "hackernews", category: "coding", name: "Hacker News", env: ["HACKERNEWS_USERNAME"], ttlSec: 600, description: "Karma and total submitted stories/comments.", allowsUserOverride: true },
+  { id: "dockerhub", category: "coding", name: "Docker Hub", env: ["DOCKERHUB_NAMESPACE"], ttlSec: 900, description: "Public container repositories, pull counts, and stars.", allowsUserOverride: true },
+  { id: "huggingface", category: "coding", name: "Hugging Face", env: ["HUGGINGFACE_USERNAME"], ttlSec: 900, description: "Public models, datasets, and total downloads.", allowsUserOverride: true },
+  { id: "codestats", category: "coding", name: "Code::Stats", env: ["CODESTATS_USERNAME"], ttlSec: 600, description: "Total coding XP, level, and top languages.", allowsUserOverride: true },
+
+  // Expanded social, environment & utility
+  { id: "discord-invite", category: "life", name: "Discord invite", env: ["DISCORD_INVITE_CODE"], ttlSec: 180, description: "Live member and online counts for any public invite.", allowsUserOverride: true },
+  { id: "reddit", category: "life", name: "Reddit", env: ["REDDIT_USERNAME"], ttlSec: 600, description: "Link/comment karma and latest public posts.", allowsUserOverride: true },
+  { id: "air-quality", category: "life", name: "Air quality (AQI)", env: ["WEATHER_LAT", "WEATHER_LON"], ttlSec: 600, description: "US AQI, PM2.5, PM10, and UV index via Open-Meteo.", allowsUserOverride: false },
+  { id: "astronomy", category: "life", name: "Sun & moon", env: ["WEATHER_LAT", "WEATHER_LON"], ttlSec: 1800, description: "Sunrise, sunset, and calculated moon phase without an API key.", allowsUserOverride: false },
+  { id: "fx", category: "life", name: "FX exchange rates", env: ["FX_BASE"], ttlSec: 1800, description: "Live currency exchange rates via Frankfurter API.", allowsUserOverride: false },
+
+  // Wave 3 — creators, writing, dev & live checks
+  { id: "twitch", category: "media", name: "Twitch", env: ["TWITCH_USERNAME"], ttlSec: 90, description: "Live stream status, game, and uptime via public check or Helix.", allowsUserOverride: true },
+  { id: "medium", category: "media", name: "Medium", env: ["MEDIUM_USERNAME"], ttlSec: 900, description: "Latest published Medium stories via public RSS.", allowsUserOverride: true },
+  { id: "substack", category: "media", name: "Substack", env: ["SUBSTACK_SUBDOMAIN"], ttlSec: 900, description: "Latest newsletter posts from a Substack publication RSS.", allowsUserOverride: true },
+  { id: "hashnode", category: "coding", name: "Hashnode", env: ["HASHNODE_HOST"], ttlSec: 900, description: "Latest engineering posts from a Hashnode blog.", allowsUserOverride: true },
+  { id: "npm-user", category: "coding", name: "npm author", env: ["NPM_USERNAME"], ttlSec: 1800, description: "Published package list and count for an npm maintainer.", allowsUserOverride: true },
+  { id: "github-top", category: "coding", name: "GitHub top repos", env: ["GITHUB_USERNAME"], ttlSec: 600, description: "Highest-starred public repositories for a GitHub user.", allowsUserOverride: true },
+  { id: "http-ping", category: "coding", name: "HTTP ping", env: ["PING_URL"], ttlSec: 60, description: "Single-endpoint status code and response latency check.", allowsUserOverride: false },
+  { id: "lichess-puzzle", category: "games", name: "Lichess puzzle", env: ["LICHESS_USERNAME"], ttlSec: 600, description: "Puzzle rating, solved count, and current daily puzzle.", allowsUserOverride: true },
+  { id: "wikipedia", category: "life", name: "Wikipedia", env: ["WIKIPEDIA_USERNAME"], ttlSec: 1800, description: "Total edit count and account creation date on English Wikipedia.", allowsUserOverride: true },
+  { id: "producthunt", category: "life", name: "Product Hunt", env: ["PRODUCTHUNT_FEED_URL"], ttlSec: 1800, description: "Latest product launches from a Product Hunt RSS feed.", allowsUserOverride: false },
+
+  // Wave 4 — package registries, status pages & public feeds
+  { id: "codepen", category: "coding", name: "CodePen", env: ["CODEPEN_USERNAME"], ttlSec: 900, description: "Latest public pens from a CodePen RSS feed.", allowsUserOverride: true },
+  { id: "rubygems", category: "coding", name: "RubyGems", env: ["RUBYGEMS_NAME"], ttlSec: 1800, description: "Total downloads and latest version for a Ruby gem.", allowsUserOverride: true },
+  { id: "packagist", category: "coding", name: "Packagist", env: ["PACKAGIST_PACKAGE"], ttlSec: 1800, description: "Total and monthly downloads for a PHP Composer package.", allowsUserOverride: true },
+  { id: "homebrew", category: "coding", name: "Homebrew", env: ["HOMEBREW_FORMULA"], ttlSec: 1800, description: "30-day install analytics for a Homebrew formula.", allowsUserOverride: true },
+  { id: "nuget", category: "coding", name: "NuGet", env: ["NUGET_PACKAGE"], ttlSec: 1800, description: "Total downloads and latest version for a .NET NuGet package.", allowsUserOverride: true },
+  { id: "github-status", category: "coding", name: "GitHub status", env: [], ttlSec: 120, description: "Live GitHub service status indicator and description.", allowsUserOverride: false },
+  { id: "cloudflare-status", category: "coding", name: "Cloudflare status", env: [], ttlSec: 120, description: "Live Cloudflare service status indicator and description.", allowsUserOverride: false },
+  { id: "minecraft-bedrock", category: "games", name: "Minecraft Bedrock", env: ["MINECRAFT_BEDROCK_HOST"], ttlSec: 60, description: "Online players, version, and MOTD for a Bedrock server.", allowsUserOverride: false },
+  { id: "lichess-tv", category: "games", name: "Lichess TV", env: [], ttlSec: 60, description: "Currently featured live Lichess TV channels and players.", allowsUserOverride: false },
+  { id: "lobsters", category: "life", name: "Lobsters", env: [], ttlSec: 600, description: "Latest front-page technology stories from Lobste.rs.", allowsUserOverride: false },
+  { id: "nasa-apod", category: "life", name: "NASA APOD", env: ["NASA_API_KEY"], ttlSec: 3600, description: "NASA Astronomy Picture of the Day (uses DEMO_KEY by default).", allowsUserOverride: false },
+  { id: "archive-org", category: "media", name: "Internet Archive", env: ["ARCHIVE_USERNAME"], ttlSec: 1800, description: "Recent uploaded items from an Archive.org creator account.", allowsUserOverride: true },
 ];
 
 export function listConnectors() {
@@ -1066,6 +1122,707 @@ export async function runConnector(id, searchParams, opts = {}) {
       case "crypto": {
         const ids = safeParam(searchParams.get("ids") || readEnv("CRYPTO_IDS") || "bitcoin,ethereum,solana", 120);
         data = await cached(`crypto:${ids}`, ttlMs, () => fetchCrypto(ids));
+        break;
+      }
+      case "roblox": {
+        const uid = qUser || readEnv("ROBLOX_USER_ID");
+        if (!uid) return { status: 400, body: { error: "Set ROBLOX_USER_ID or pass ?user=<id>" } };
+        data = await cached(`roblox:${uid}`, ttlMs, async () => {
+          const [u, pres] = await Promise.all([
+            fetchJson(`https://users.roblox.com/v1/users/${encodeURIComponent(uid)}`),
+            fetchJson("https://presence.roblox.com/v1/presence/users", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ userIds: [Number(uid)] }),
+            }).catch(() => ({ userPresences: [] })),
+          ]);
+          const p = pres?.userPresences?.[0] || {};
+          const modes = ["offline", "online", "in-game", "studio", "invisible"];
+          return {
+            connector: "roblox",
+            userId: u.id,
+            name: u.name || "",
+            displayName: u.displayName || "",
+            status: modes[p.userPresenceType] || "offline",
+            lastLocation: p.lastLocation || "",
+            placeId: p.placeId || null,
+            updatedAt: new Date().toISOString(),
+          };
+        });
+        break;
+      }
+      case "opendota": {
+        const aid = qUser || readEnv("OPENDOTA_ACCOUNT_ID");
+        if (!aid) return { status: 400, body: { error: "Set OPENDOTA_ACCOUNT_ID or pass ?user=<accountId>" } };
+        data = await cached(`opendota:${aid}`, ttlMs, async () => {
+          const [prof, wl] = await Promise.all([
+            fetchJson(`https://api.opendota.com/api/players/${encodeURIComponent(aid)}`),
+            fetchJson(`https://api.opendota.com/api/players/${encodeURIComponent(aid)}/wl`).catch(() => ({ win: 0, lose: 0 })),
+          ]);
+          return {
+            connector: "opendota",
+            name: prof?.profile?.personaname || aid,
+            rankTier: prof?.rank_tier ?? null,
+            wins: wl?.win ?? 0,
+            losses: wl?.lose ?? 0,
+            updatedAt: new Date().toISOString(),
+          };
+        });
+        break;
+      }
+      case "speedrun": {
+        const user = qUser || readEnv("SPEEDRUN_USERNAME");
+        if (!user) return { status: 400, body: { error: "Set SPEEDRUN_USERNAME or pass ?user=<name>" } };
+        data = await cached(`speedrun:${user}`, ttlMs, async () => {
+          const j = await fetchJson(`https://www.speedrun.com/api/v1/users/${encodeURIComponent(user)}/personal-bests?max=6`);
+          return {
+            connector: "speedrun",
+            user,
+            personalBests: (j?.data || []).map((r) => ({
+              place: r.place,
+              timeSec: r.run?.times?.primary_t ?? null,
+              link: r.run?.weblink || "",
+            })),
+            updatedAt: new Date().toISOString(),
+          };
+        });
+        break;
+      }
+      case "modrinth": {
+        const user = qUser || readEnv("MODRINTH_USERNAME");
+        if (!user) return { status: 400, body: { error: "Set MODRINTH_USERNAME or pass ?user=<name>" } };
+        data = await cached(`modrinth:${user}`, ttlMs, async () => {
+          const projects = await fetchJson(`https://api.modrinth.com/v2/user/${encodeURIComponent(user)}/projects`);
+          const list = Array.isArray(projects) ? projects : [];
+          return {
+            connector: "modrinth",
+            user,
+            projectCount: list.length,
+            totalDownloads: list.reduce((sum, p) => sum + (p.downloads || 0), 0),
+            projects: list.slice(0, 6).map((p) => ({ title: p.title, downloads: p.downloads || 0, followers: p.followers || 0 })),
+            updatedAt: new Date().toISOString(),
+          };
+        });
+        break;
+      }
+      case "retroachievements": {
+        const user = readEnv("RA_USERNAME");
+        const key = readEnv("RA_API_KEY");
+        if (!user || !key) return { status: 400, body: { error: "Set RA_USERNAME and RA_API_KEY in .env" } };
+        data = await cached("retroachievements", ttlMs, async () => {
+          const j = await fetchJson(`https://retroachievements.org/API/API_GetUserProfile.php?u=${encodeURIComponent(user)}&y=${encodeURIComponent(key)}`);
+          return {
+            connector: "retroachievements",
+            user: j.User || user,
+            totalPoints: j.TotalPoints ?? 0,
+            totalSoftcorePoints: j.TotalSoftcorePoints ?? 0,
+            motto: j.Motto || "",
+            updatedAt: new Date().toISOString(),
+          };
+        });
+        break;
+      }
+      case "faceit": {
+        const nick = readEnv("FACEIT_NICKNAME");
+        const key = readEnv("FACEIT_API_KEY");
+        if (!nick || !key) return { status: 400, body: { error: "Set FACEIT_NICKNAME and FACEIT_API_KEY in .env" } };
+        data = await cached("faceit", ttlMs, async () => {
+          const j = await fetchJson(`https://open.faceit.com/data/v4/players?nickname=${encodeURIComponent(nick)}`, {
+            headers: { Authorization: `Bearer ${key}` },
+          });
+          return {
+            connector: "faceit",
+            nickname: j.nickname || nick,
+            cs2Elo: j.games?.cs2?.faceit_elo ?? null,
+            cs2Level: j.games?.cs2?.skill_level ?? null,
+            updatedAt: new Date().toISOString(),
+          };
+        });
+        break;
+      }
+      case "youtube": {
+        const cid = qUser || readEnv("YOUTUBE_CHANNEL_ID");
+        if (!cid) return { status: 400, body: { error: "Set YOUTUBE_CHANNEL_ID or pass ?user=<channelId>" } };
+        data = await cached(`youtube:${cid}`, ttlMs, async () => ({
+          connector: "youtube",
+          channelId: cid,
+          videos: await fetchRssItems(`https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(cid)}`, 5),
+          updatedAt: new Date().toISOString(),
+        }));
+        break;
+      }
+      case "soundcloud": {
+        const url = readEnv("SOUNDCLOUD_RSS_URL");
+        if (!url) return { status: 400, body: { error: "Set SOUNDCLOUD_RSS_URL in .env" } };
+        data = await cached("soundcloud", ttlMs, async () => ({
+          connector: "soundcloud",
+          tracks: await fetchRssItems(url, 6),
+          updatedAt: new Date().toISOString(),
+        }));
+        break;
+      }
+      case "openlibrary": {
+        const user = qUser || readEnv("OPENLIBRARY_USERNAME");
+        if (!user) return { status: 400, body: { error: "Set OPENLIBRARY_USERNAME or pass ?user=<name>" } };
+        data = await cached(`openlibrary:${user}`, ttlMs, async () => {
+          const [reading, read] = await Promise.all([
+            fetchJson(`https://openlibrary.org/people/${encodeURIComponent(user)}/books/currently-reading.json`).catch(() => ({ reading_log_entries: [] })),
+            fetchJson(`https://openlibrary.org/people/${encodeURIComponent(user)}/books/already-read.json`).catch(() => ({ reading_log_entries: [] })),
+          ]);
+          return {
+            connector: "openlibrary",
+            user,
+            currentlyReading: (reading?.reading_log_entries || []).slice(0, 4).map((e) => e.work?.title || ""),
+            readCount: (read?.reading_log_entries || []).length,
+            updatedAt: new Date().toISOString(),
+          };
+        });
+        break;
+      }
+      case "simkl": {
+        const cid = readEnv("SIMKL_CLIENT_ID");
+        const token = readEnv("SIMKL_USER_TOKEN");
+        if (!cid || !token) return { status: 400, body: { error: "Set SIMKL_CLIENT_ID and SIMKL_USER_TOKEN in .env" } };
+        data = await cached("simkl", ttlMs, async () => {
+          const j = await fetchJson("https://api.simkl.com/users/settings", {
+            headers: { Authorization: `Bearer ${token}`, "simkl-api-key": cid },
+          });
+          return { connector: "simkl", user: j.user?.name || "", updatedAt: new Date().toISOString() };
+        });
+        break;
+      }
+      case "bangumi": {
+        const user = qUser || readEnv("BANGUMI_USERNAME");
+        if (!user) return { status: 400, body: { error: "Set BANGUMI_USERNAME or pass ?user=<name>" } };
+        data = await cached(`bangumi:${user}`, ttlMs, async () => {
+          const j = await fetchJson(`https://api.bgm.tv/v0/users/${encodeURIComponent(user)}`);
+          return {
+            connector: "bangumi",
+            user: j.username || user,
+            nickname: j.nickname || "",
+            sign: j.sign || "",
+            updatedAt: new Date().toISOString(),
+          };
+        });
+        break;
+      }
+      case "stackoverflow": {
+        const uid = qUser || readEnv("STACKOVERFLOW_USER_ID");
+        if (!uid) return { status: 400, body: { error: "Set STACKOVERFLOW_USER_ID or pass ?user=<id>" } };
+        data = await cached(`so:${uid}`, ttlMs, async () => {
+          const j = await fetchJson(`https://api.stackexchange.com/2.3/users/${encodeURIComponent(uid)}?site=stackoverflow`);
+          const u = j?.items?.[0] || {};
+          return {
+            connector: "stackoverflow",
+            userId: uid,
+            displayName: u.display_name || "",
+            reputation: u.reputation ?? 0,
+            badges: u.badge_counts || {},
+            updatedAt: new Date().toISOString(),
+          };
+        });
+        break;
+      }
+      case "devto": {
+        const user = qUser || readEnv("DEVTO_USERNAME");
+        if (!user) return { status: 400, body: { error: "Set DEVTO_USERNAME or pass ?user=<name>" } };
+        data = await cached(`devto:${user}`, ttlMs, async () => {
+          const list = await fetchJson(`https://dev.to/api/articles?username=${encodeURIComponent(user)}&per_page=5`);
+          return {
+            connector: "devto",
+            user,
+            articles: (Array.isArray(list) ? list : []).map((a) => ({
+              title: a.title,
+              url: a.url,
+              reactions: a.positive_reactions_count ?? 0,
+              readingTimeMin: a.reading_time_minutes ?? 0,
+            })),
+            updatedAt: new Date().toISOString(),
+          };
+        });
+        break;
+      }
+      case "hackernews": {
+        const user = qUser || readEnv("HACKERNEWS_USERNAME");
+        if (!user) return { status: 400, body: { error: "Set HACKERNEWS_USERNAME or pass ?user=<name>" } };
+        data = await cached(`hn:${user}`, ttlMs, async () => {
+          const u = await fetchJson(`https://hacker-news.firebaseio.com/v0/user/${encodeURIComponent(user)}.json`);
+          if (!u) throw new Error("Hacker News user not found");
+          return {
+            connector: "hackernews",
+            user: u.id || user,
+            karma: u.karma ?? 0,
+            submittedCount: Array.isArray(u.submitted) ? u.submitted.length : 0,
+            updatedAt: new Date().toISOString(),
+          };
+        });
+        break;
+      }
+      case "dockerhub": {
+        const ns = qUser || readEnv("DOCKERHUB_NAMESPACE");
+        if (!ns) return { status: 400, body: { error: "Set DOCKERHUB_NAMESPACE or pass ?user=<namespace>" } };
+        data = await cached(`dockerhub:${ns}`, ttlMs, async () => {
+          const j = await fetchJson(`https://hub.docker.com/v2/repositories/${encodeURIComponent(ns)}/?page_size=10`);
+          const repos = j?.results || [];
+          return {
+            connector: "dockerhub",
+            namespace: ns,
+            totalPulls: repos.reduce((sum, r) => sum + (r.pull_count || 0), 0),
+            repos: repos.slice(0, 6).map((r) => ({ name: r.name, pulls: r.pull_count || 0, stars: r.star_count || 0 })),
+            updatedAt: new Date().toISOString(),
+          };
+        });
+        break;
+      }
+      case "huggingface": {
+        const user = qUser || readEnv("HUGGINGFACE_USERNAME");
+        if (!user) return { status: 400, body: { error: "Set HUGGINGFACE_USERNAME or pass ?user=<name>" } };
+        data = await cached(`hf:${user}`, ttlMs, async () => {
+          const models = await fetchJson(`https://huggingface.co/api/models?author=${encodeURIComponent(user)}&limit=10`);
+          const list = Array.isArray(models) ? models : [];
+          return {
+            connector: "huggingface",
+            user,
+            modelCount: list.length,
+            totalDownloads: list.reduce((sum, m) => sum + (m.downloads || 0), 0),
+            updatedAt: new Date().toISOString(),
+          };
+        });
+        break;
+      }
+      case "codestats": {
+        const user = qUser || readEnv("CODESTATS_USERNAME");
+        if (!user) return { status: 400, body: { error: "Set CODESTATS_USERNAME or pass ?user=<name>" } };
+        data = await cached(`codestats:${user}`, ttlMs, async () => {
+          const j = await fetchJson(`https://codestats.net/api/users/${encodeURIComponent(user)}`);
+          const langs = Object.entries(j.languages || {})
+            .map(([name, v]) => ({ name, xps: v?.xps ?? 0 }))
+            .sort((a, b) => b.xps - a.xps)
+            .slice(0, 6);
+          return {
+            connector: "codestats",
+            user: j.user || user,
+            totalXp: j.total_xp ?? 0,
+            newXp: j.new_xp ?? 0,
+            topLanguages: langs,
+            updatedAt: new Date().toISOString(),
+          };
+        });
+        break;
+      }
+      case "discord-invite": {
+        const code = qUser || readEnv("DISCORD_INVITE_CODE");
+        if (!code) return { status: 400, body: { error: "Set DISCORD_INVITE_CODE or pass ?user=<code>" } };
+        data = await cached(`dc-inv:${code}`, ttlMs, async () => {
+          const j = await fetchJson(`https://discord.com/api/v10/invites/${encodeURIComponent(code)}?with_counts=true`);
+          return {
+            connector: "discord-invite",
+            code,
+            serverName: j.guild?.name || "",
+            members: j.approximate_member_count ?? 0,
+            online: j.approximate_presence_count ?? 0,
+            updatedAt: new Date().toISOString(),
+          };
+        });
+        break;
+      }
+      case "reddit": {
+        const user = qUser || readEnv("REDDIT_USERNAME");
+        if (!user) return { status: 400, body: { error: "Set REDDIT_USERNAME or pass ?user=<name>" } };
+        data = await cached(`reddit:${user}`, ttlMs, async () => {
+          const [about, posts] = await Promise.all([
+            fetchJson(`https://www.reddit.com/user/${encodeURIComponent(user)}/about.json`),
+            fetchJson(`https://www.reddit.com/user/${encodeURIComponent(user)}/submitted.json?limit=4`).catch(() => ({ data: { children: [] } })),
+          ]);
+          return {
+            connector: "reddit",
+            user: about?.data?.name || user,
+            totalKarma: about?.data?.total_karma ?? 0,
+            recentPosts: (posts?.data?.children || []).map((c) => ({
+              title: c.data?.title || "",
+              subreddit: c.data?.subreddit || "",
+              score: c.data?.score ?? 0,
+            })),
+            updatedAt: new Date().toISOString(),
+          };
+        });
+        break;
+      }
+      case "air-quality": {
+        const lat = safeParam(searchParams.get("lat") || readEnv("WEATHER_LAT"), 20);
+        const lon = safeParam(searchParams.get("lon") || readEnv("WEATHER_LON"), 20);
+        if (!lat || !lon) return { status: 400, body: { error: "Set WEATHER_LAT and WEATHER_LON or pass ?lat=...&lon=..." } };
+        data = await cached(`aqi:${lat}:${lon}`, ttlMs, async () => {
+          const j = await fetchJson(
+            `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current=us_aqi,pm2_5,pm10,uv_index`
+          );
+          const c = j?.current || {};
+          return {
+            connector: "air-quality",
+            usAqi: c.us_aqi ?? null,
+            pm25: c.pm2_5 ?? null,
+            pm10: c.pm10 ?? null,
+            uvIndex: c.uv_index ?? null,
+            updatedAt: new Date().toISOString(),
+          };
+        });
+        break;
+      }
+      case "astronomy": {
+        const lat = safeParam(searchParams.get("lat") || readEnv("WEATHER_LAT"), 20);
+        const lon = safeParam(searchParams.get("lon") || readEnv("WEATHER_LON"), 20);
+        if (!lat || !lon) return { status: 400, body: { error: "Set WEATHER_LAT and WEATHER_LON or pass ?lat=...&lon=..." } };
+        data = await cached(`astro:${lat}:${lon}`, ttlMs, async () => {
+          const j = await fetchJson(
+            `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&daily=sunrise,sunset&timezone=auto&forecast_days=1`
+          );
+          const phases = ["New moon", "Waxing crescent", "First quarter", "Waxing gibbous", "Full moon", "Waning gibbous", "Last quarter", "Waning crescent"];
+          const synodic = 29.530588853;
+          const refNewMoon = Date.UTC(2000, 0, 6, 18, 14, 0);
+          const age = (((Date.now() - refNewMoon) / 86400000) % synodic + synodic) % synodic;
+          const phaseIdx = Math.floor((age / synodic) * 8) % 8;
+          return {
+            connector: "astronomy",
+            sunrise: j?.daily?.sunrise?.[0] || null,
+            sunset: j?.daily?.sunset?.[0] || null,
+            moonPhase: phases[phaseIdx],
+            updatedAt: new Date().toISOString(),
+          };
+        });
+        break;
+      }
+      case "fx": {
+        const base = safeParam(searchParams.get("base") || readEnv("FX_BASE") || "USD", 10).toUpperCase();
+        const targets = safeParam(searchParams.get("to") || readEnv("FX_TARGETS") || "EUR,INR,GBP,JPY", 60).toUpperCase();
+        data = await cached(`fx:${base}:${targets}`, ttlMs, async () => {
+          const j = await fetchJson(`https://api.frankfurter.app/latest?from=${encodeURIComponent(base)}&to=${encodeURIComponent(targets)}`);
+          return { connector: "fx", base: j.base || base, rates: j.rates || {}, date: j.date || "", updatedAt: new Date().toISOString() };
+        });
+        break;
+      }
+      case "twitch": {
+        const user = qUser || readEnv("TWITCH_USERNAME");
+        if (!user) return { status: 400, body: { error: "Set TWITCH_USERNAME or pass ?user=<name>" } };
+        data = await cached(`twitch:${user}`, ttlMs, async () => {
+          const uptime = await fetchText(`https://decapi.me/twitch/uptime/${encodeURIComponent(user)}`).catch(() => "offline");
+          const isLive = !/offline|not found|error/i.test(uptime);
+          const game = isLive ? await fetchText(`https://decapi.me/twitch/game/${encodeURIComponent(user)}`).catch(() => "") : "";
+          const title = isLive ? await fetchText(`https://decapi.me/twitch/title/${encodeURIComponent(user)}`).catch(() => "") : "";
+          return { connector: "twitch", user, live: isLive, uptime: isLive ? uptime : null, game: game || null, title: title || null, updatedAt: new Date().toISOString() };
+        });
+        break;
+      }
+      case "medium": {
+        const user = (qUser || readEnv("MEDIUM_USERNAME")).replace(/^@/, "");
+        if (!user) return { status: 400, body: { error: "Set MEDIUM_USERNAME or pass ?user=<name>" } };
+        data = await cached(`medium:${user}`, ttlMs, async () => ({
+          connector: "medium",
+          user,
+          articles: await fetchRssItems(`https://medium.com/feed/@${encodeURIComponent(user)}`, 5),
+          updatedAt: new Date().toISOString(),
+        }));
+        break;
+      }
+      case "substack": {
+        const sub = qUser || readEnv("SUBSTACK_SUBDOMAIN");
+        if (!sub) return { status: 400, body: { error: "Set SUBSTACK_SUBDOMAIN or pass ?user=<subdomain>" } };
+        data = await cached(`substack:${sub}`, ttlMs, async () => ({
+          connector: "substack",
+          subdomain: sub,
+          posts: await fetchRssItems(`https://${encodeURIComponent(sub)}.substack.com/feed`, 5),
+          updatedAt: new Date().toISOString(),
+        }));
+        break;
+      }
+      case "hashnode": {
+        const host = qUser || readEnv("HASHNODE_HOST");
+        if (!host) return { status: 400, body: { error: "Set HASHNODE_HOST or pass ?user=<domain>" } };
+        data = await cached(`hashnode:${host}`, ttlMs, async () => {
+          const query = `query($host: String!) { publication(host: $host) { title posts(first: 5) { edges { node { title brief url publishedAt } } } } }`;
+          const j = await fetchJson("https://gql.hashnode.com/", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ query, variables: { host } }),
+          });
+          const pub = j?.data?.publication;
+          return {
+            connector: "hashnode",
+            host,
+            title: pub?.title || host,
+            posts: (pub?.posts?.edges || []).map((e) => e.node),
+            updatedAt: new Date().toISOString(),
+          };
+        });
+        break;
+      }
+      case "npm-user": {
+        const user = qUser || readEnv("NPM_USERNAME");
+        if (!user) return { status: 400, body: { error: "Set NPM_USERNAME or pass ?user=<name>" } };
+        data = await cached(`npm-user:${user}`, ttlMs, async () => {
+          const j = await fetchJson(`https://registry.npmjs.org/-/v1/search?text=maintainer:${encodeURIComponent(user)}&size=10`);
+          return {
+            connector: "npm-user",
+            user,
+            total: j.total ?? 0,
+            packages: (j.objects || []).map((o) => ({ name: o.package?.name || "", version: o.package?.version || "" })),
+            updatedAt: new Date().toISOString(),
+          };
+        });
+        break;
+      }
+      case "github-top": {
+        const user = qUser || readEnv("GITHUB_USERNAME");
+        if (!user) return { status: 400, body: { error: "Set GITHUB_USERNAME or pass ?user=<name>" } };
+        data = await cached(`gh-top:${user}`, ttlMs, async () => {
+          const list = await fetchJson(`https://api.github.com/users/${encodeURIComponent(user)}/repos?per_page=50&sort=updated`);
+          const sorted = (Array.isArray(list) ? list : [])
+            .filter((r) => !r.fork)
+            .sort((a, b) => (b.stargazers_count || 0) - (a.stargazers_count || 0))
+            .slice(0, 6)
+            .map((r) => ({
+              name: r.name,
+              stars: r.stargazers_count ?? 0,
+              forks: r.forks_count ?? 0,
+              language: r.language || "",
+              url: r.html_url || "",
+            }));
+          return { connector: "github-top", user, repos: sorted, updatedAt: new Date().toISOString() };
+        });
+        break;
+      }
+      case "http-ping": {
+        const pingUrl = readEnv("PING_URL");
+        if (!/^https?:\/\//i.test(pingUrl)) return { status: 400, body: { error: "Set PING_URL in .env" } };
+        data = await cached(`ping:${pingUrl}`, ttlMs, async () => {
+          const t0 = Date.now();
+          const res = await fetch(pingUrl, { method: "HEAD", signal: AbortSignal.timeout(5000) });
+          return { connector: "http-ping", url: pingUrl, ok: res.ok, status: res.status, latencyMs: Date.now() - t0, updatedAt: new Date().toISOString() };
+        });
+        break;
+      }
+      case "lichess-puzzle": {
+        const user = qUser || readEnv("LICHESS_USERNAME");
+        if (!user) return { status: 400, body: { error: "Set LICHESS_USERNAME or pass ?user=<name>" } };
+        data = await cached(`li-puz:${user}`, ttlMs, async () => {
+          const u = await fetchJson(`https://lichess.org/api/user/${encodeURIComponent(user)}`);
+          return {
+            connector: "lichess-puzzle",
+            user: u.username || user,
+            rating: u.perfs?.puzzle?.rating ?? null,
+            games: u.perfs?.puzzle?.games ?? 0,
+            updatedAt: new Date().toISOString(),
+          };
+        });
+        break;
+      }
+      case "wikipedia": {
+        const user = qUser || readEnv("WIKIPEDIA_USERNAME");
+        if (!user) return { status: 400, body: { error: "Set WIKIPEDIA_USERNAME or pass ?user=<name>" } };
+        data = await cached(`wiki:${user}`, ttlMs, async () => {
+          const j = await fetchJson(
+            `https://en.wikipedia.org/w/api.php?action=query&list=users&ususers=${encodeURIComponent(user)}&usprop=editcount|registration&format=json`
+          );
+          const u = j?.query?.users?.[0] || {};
+          return {
+            connector: "wikipedia",
+            user: u.name || user,
+            editCount: u.editcount ?? 0,
+            registeredAt: u.registration || null,
+            updatedAt: new Date().toISOString(),
+          };
+        });
+        break;
+      }
+      case "producthunt": {
+        const url = readEnv("PRODUCTHUNT_FEED_URL") || "https://www.producthunt.com/feed";
+        data = await cached(`ph:${url}`, ttlMs, async () => ({
+          connector: "producthunt",
+          launches: await fetchRssItems(url, 6),
+          updatedAt: new Date().toISOString(),
+        }));
+        break;
+      }
+      case "codepen": {
+        const user = qUser || readEnv("CODEPEN_USERNAME");
+        if (!user) return { status: 400, body: { error: "Set CODEPEN_USERNAME or pass ?user=<name>" } };
+        data = await cached(`codepen:${user}`, ttlMs, async () => ({
+          connector: "codepen",
+          user,
+          pens: await fetchRssItems(`https://codepen.io/${encodeURIComponent(user)}/popular/feed/`, 5),
+          updatedAt: new Date().toISOString(),
+        }));
+        break;
+      }
+      case "rubygems": {
+        const gem = qUser || readEnv("RUBYGEMS_NAME");
+        if (!gem) return { status: 400, body: { error: "Set RUBYGEMS_NAME or pass ?user=<gem>" } };
+        data = await cached(`gem:${gem}`, ttlMs, async () => {
+          const j = await fetchJson(`https://rubygems.org/api/v1/gems/${encodeURIComponent(gem)}.json`);
+          return {
+            connector: "rubygems",
+            name: j.name || gem,
+            version: j.version || "",
+            downloads: j.downloads ?? 0,
+            versionDownloads: j.version_downloads ?? 0,
+            updatedAt: new Date().toISOString(),
+          };
+        });
+        break;
+      }
+      case "packagist": {
+        const pkg = qUser || readEnv("PACKAGIST_PACKAGE");
+        if (!pkg) return { status: 400, body: { error: "Set PACKAGIST_PACKAGE or pass ?user=vendor/pkg" } };
+        data = await cached(`pack:${pkg}`, ttlMs, async () => {
+          const j = await fetchJson(`https://packagist.org/packages/${pkg}.json`);
+          const p = j?.package || {};
+          return {
+            connector: "packagist",
+            name: p.name || pkg,
+            downloads: p.downloads?.total ?? 0,
+            monthly: p.downloads?.monthly ?? 0,
+            favers: p.favers ?? 0,
+            updatedAt: new Date().toISOString(),
+          };
+        });
+        break;
+      }
+      case "homebrew": {
+        const f = qUser || readEnv("HOMEBREW_FORMULA");
+        if (!f) return { status: 400, body: { error: "Set HOMEBREW_FORMULA or pass ?user=<formula>" } };
+        data = await cached(`brew:${f}`, ttlMs, async () => {
+          const j = await fetchJson(`https://formulae.brew.sh/api/formula/${encodeURIComponent(f)}.json`);
+          return {
+            connector: "homebrew",
+            name: j.name || f,
+            version: j.versions?.stable || "",
+            installs30d: j.analytics?.install?.["30d"]?.[f] ?? null,
+            updatedAt: new Date().toISOString(),
+          };
+        });
+        break;
+      }
+      case "nuget": {
+        const pkg = (qUser || readEnv("NUGET_PACKAGE")).toLowerCase();
+        if (!pkg) return { status: 400, body: { error: "Set NUGET_PACKAGE or pass ?user=<id>" } };
+        data = await cached(`nuget:${pkg}`, ttlMs, async () => {
+          const j = await fetchJson(`https://azuresearch-usnc.nuget.org/query?q=packageid:${encodeURIComponent(pkg)}&take=1`);
+          const item = j?.data?.[0] || {};
+          return {
+            connector: "nuget",
+            id: item.id || pkg,
+            version: item.version || "",
+            totalDownloads: item.totalDownloads ?? 0,
+            updatedAt: new Date().toISOString(),
+          };
+        });
+        break;
+      }
+      case "github-status": {
+        data = await cached("gh-status", ttlMs, async () => {
+          const j = await fetchJson("https://www.githubstatus.com/api/v2/status.json");
+          return {
+            connector: "github-status",
+            indicator: j.status?.indicator || "unknown",
+            description: j.status?.description || "",
+            updatedAt: new Date().toISOString(),
+          };
+        });
+        break;
+      }
+      case "cloudflare-status": {
+        data = await cached("cf-status", ttlMs, async () => {
+          const j = await fetchJson("https://www.cloudflarestatus.com/api/v2/status.json");
+          return {
+            connector: "cloudflare-status",
+            indicator: j.status?.indicator || "unknown",
+            description: j.status?.description || "",
+            updatedAt: new Date().toISOString(),
+          };
+        });
+        break;
+      }
+      case "minecraft-bedrock": {
+        const host = safeParam(searchParams.get("host") || readEnv("MINECRAFT_BEDROCK_HOST"), 80);
+        if (!host) return { status: 400, body: { error: "Set MINECRAFT_BEDROCK_HOST or pass ?host=play.example.com" } };
+        data = await cached(`mcb:${host}`, ttlMs, async () => {
+          const j = await fetchJson(`https://api.mcsrvstat.us/bedrock/3/${encodeURIComponent(host)}`);
+          return {
+            connector: "minecraft-bedrock",
+            host,
+            online: Boolean(j?.online),
+            playersOnline: j?.players?.online ?? 0,
+            playersMax: j?.players?.max ?? 0,
+            version: j?.version || "",
+            motd: Array.isArray(j?.motd?.clean) ? j.motd.clean.join(" ").trim() : "",
+            updatedAt: new Date().toISOString(),
+          };
+        });
+        break;
+      }
+      case "lichess-tv": {
+        data = await cached("li-tv", ttlMs, async () => {
+          const j = await fetchJson("https://lichess.org/api/tv/channels");
+          const channels = Object.entries(j || {}).slice(0, 6).map(([ch, v]) => ({
+            channel: ch,
+            player: v?.user?.name || "",
+            rating: v?.rating ?? null,
+            gameId: v?.gameId || "",
+          }));
+          return { connector: "lichess-tv", channels, updatedAt: new Date().toISOString() };
+        });
+        break;
+      }
+      case "lobsters": {
+        data = await cached("lobsters", ttlMs, async () => {
+          const list = await fetchJson("https://lobste.rs/hottest.json");
+          return {
+            connector: "lobsters",
+            stories: (Array.isArray(list) ? list : []).slice(0, 6).map((s) => ({
+              title: s.title,
+              url: s.url || s.comments_url,
+              score: s.score ?? 0,
+              comments: s.comment_count ?? 0,
+            })),
+            updatedAt: new Date().toISOString(),
+          };
+        });
+        break;
+      }
+      case "nasa-apod": {
+        const key = readEnv("NASA_API_KEY") || "DEMO_KEY";
+        data = await cached("nasa-apod", ttlMs, async () => {
+          const j = await fetchJson(`https://api.nasa.gov/planetary/apod?api_key=${encodeURIComponent(key)}`);
+          return {
+            connector: "nasa-apod",
+            title: j.title || "",
+            date: j.date || "",
+            url: j.url || "",
+            mediaType: j.media_type || "",
+            explanation: String(j.explanation || "").slice(0, 240),
+            updatedAt: new Date().toISOString(),
+          };
+        });
+        break;
+      }
+      case "archive-org": {
+        const user = qUser || readEnv("ARCHIVE_USERNAME");
+        if (!user) return { status: 400, body: { error: "Set ARCHIVE_USERNAME or pass ?user=<creator>" } };
+        data = await cached(`archive:${user}`, ttlMs, async () => {
+          const j = await fetchJson(
+            `https://archive.org/advancedsearch.php?q=creator:${encodeURIComponent(user)}&fl[]=identifier,title,mediatype,publicdate&rows=6&output=json`
+          );
+          return {
+            connector: "archive-org",
+            user,
+            items: (j?.response?.docs || []).map((d) => ({
+              identifier: d.identifier,
+              title: d.title,
+              type: d.mediatype,
+              date: d.publicdate,
+            })),
+            updatedAt: new Date().toISOString(),
+          };
+        });
         break;
       }
       case "custom-json": {

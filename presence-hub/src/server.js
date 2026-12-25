@@ -1262,6 +1262,89 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // Chronological timeline feed across music, game, focus, and note
+  if (req.method === "GET" && pathname === "/v1/timeline") {
+    const events = [];
+    const note = getActiveNote();
+    if (note) {
+      events.push({ kind: "note", title: note.text, sub: note.mood || "note", ts: note.createdAt || Date.now() });
+    }
+    const focus = getActiveFocus();
+    if (focus?.active) {
+      events.push({ kind: "focus", title: focus.label, sub: `${focus.durationMin}m ${focus.mode}`, ts: focus.startedAt || Date.now() });
+    }
+    if (store.gamingState?.name) {
+      events.push({ kind: "game", title: store.gamingState.name, sub: "Active game", ts: store.gamingState.lastSeenAt || Date.now() });
+    }
+    for (const r of (store.recentListens || []).slice(0, 12)) {
+      events.push({ kind: "music", title: r.title, sub: r.artist || "", ts: r.ts || 0 });
+    }
+    events.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    res.end(JSON.stringify({ events: events.slice(0, 20) }));
+    return;
+  }
+
+  // Admin-only full hub backup export/import for painless VPS migration
+  if (req.method === "GET" && pathname === "/v1/backup") {
+    if (!authorizeAdmin(req)) {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Unauthorized" }));
+      return;
+    }
+    const readSafe = (name) => {
+      try {
+        const p = path.join(config.dataDir, name);
+        return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, "utf8")) : null;
+      } catch {
+        return null;
+      }
+    };
+    res.writeHead(200, {
+      "Content-Type": "application/json",
+      "Content-Disposition": "attachment; filename=\"carbon-presence-backup.json\"",
+    });
+    res.end(JSON.stringify({
+      exportedAt: new Date().toISOString(),
+      hubState: readSafe("hub_state.json"),
+      extras: readSafe("extras.json"),
+      history: readSafe("history.json"),
+      connectors: readSafe("connectors.json"),
+    }, null, 2));
+    return;
+  }
+
+  if (req.method === "POST" && pathname === "/v1/backup") {
+    if (!authorizeAdmin(req)) {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Unauthorized" }));
+      return;
+    }
+    try {
+      const body = await readJsonBody(req, 5 * 1024 * 1024);
+      fs.mkdirSync(config.dataDir, { recursive: true });
+      const writeSafe = (name, obj) => {
+        if (obj && typeof obj === "object") {
+          fs.writeFileSync(path.join(config.dataDir, name), JSON.stringify(obj, null, 2));
+          return true;
+        }
+        return false;
+      };
+      const restored = {
+        hubState: writeSafe("hub_state.json", body.hubState),
+        extras: writeSafe("extras.json", body.extras),
+        history: writeSafe("history.json", body.history),
+        connectors: writeSafe("connectors.json", body.connectors),
+      };
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ ok: true, restored, note: "Restart hub to reload restored state into memory." }));
+    } catch {
+      res.writeHead(400, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Invalid backup JSON" }));
+    }
+    return;
+  }
+
   res.writeHead(404, { "Content-Type": "application/json" });
   res.end(JSON.stringify({ error: "Not found" }));
 });
