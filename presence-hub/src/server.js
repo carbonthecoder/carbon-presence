@@ -4,6 +4,21 @@ import http from "node:http";
 import path from "node:path";
 import { WebSocketServer } from "ws";
 import { config } from "./config.js";
+import { listConnectors, runConnector } from "./connectors.js";
+import {
+  addWebhook,
+  buildOpenApiSpec,
+  getActiveFocus,
+  getActiveNote,
+  getHistory,
+  listWebhooks,
+  recordDailySnapshot,
+  removeWebhook,
+  renderWidgetSvg,
+  setNote,
+  startFocus,
+  stopFocus,
+} from "./extras.js";
 import { classifyMedia, isMusicAd, normalizeMusicText, sanitizeActiveApp, trackLookupKey } from "./filters.js";
 import { ART_DIR, resolveLyrics, resolveMusicArt, resolveWatchArt } from "./mediaResolver.js";
 import { reconcileWithListenBrainz, recordCompletedTrack, trackMusicProgress } from "./scrobbler.js";
@@ -403,6 +418,8 @@ export function buildPublicState() {
     nowPlaying,
     nowWatching,
     activeGame,
+    statusNote: getActiveNote(),
+    focus: getActiveFocus(),
     recentListens,
     recentWatches,
     stats: store.lbStats,
@@ -1046,6 +1063,159 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // Optional third-party connectors
+  if (req.method === "GET" && pathname === "/v1/connectors") {
+    res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    res.end(JSON.stringify({ connectors: listConnectors() }));
+    return;
+  }
+  if (req.method === "GET" && pathname.startsWith("/v1/connectors/")) {
+    const id = pathname.slice("/v1/connectors/".length).split("/")[0].toLowerCase();
+    const result = await runConnector(id, url.searchParams);
+    res.writeHead(result.status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    res.end(JSON.stringify(result.body));
+    return;
+  }
+
+  // Expiring status note
+  if (req.method === "GET" && pathname === "/v1/note") {
+    res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    res.end(JSON.stringify({ note: getActiveNote() }));
+    return;
+  }
+  if (req.method === "POST" && pathname === "/v1/note") {
+    if (!authorizeAdmin(req)) {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Unauthorized" }));
+      return;
+    }
+    try {
+      const body = await readJsonBody(req);
+      const note = setNote(body || {});
+      scheduleBroadcast();
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ ok: true, note }));
+    } catch {
+      res.writeHead(400, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Invalid JSON" }));
+    }
+    return;
+  }
+  if (req.method === "DELETE" && pathname === "/v1/note") {
+    if (!authorizeAdmin(req)) {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Unauthorized" }));
+      return;
+    }
+    setNote({ text: "" });
+    scheduleBroadcast();
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ ok: true, note: null }));
+    return;
+  }
+
+  // Focus / Pomodoro timer
+  if (req.method === "GET" && pathname === "/v1/focus") {
+    res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    res.end(JSON.stringify(getActiveFocus()));
+    return;
+  }
+  if (req.method === "POST" && pathname === "/v1/focus") {
+    if (!authorizeAdmin(req)) {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Unauthorized" }));
+      return;
+    }
+    try {
+      const body = await readJsonBody(req);
+      const focus = startFocus(body || {});
+      scheduleBroadcast();
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ ok: true, focus }));
+    } catch {
+      res.writeHead(400, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Invalid JSON" }));
+    }
+    return;
+  }
+  if (req.method === "DELETE" && pathname === "/v1/focus") {
+    if (!authorizeAdmin(req)) {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Unauthorized" }));
+      return;
+    }
+    const focus = stopFocus();
+    scheduleBroadcast();
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ ok: true, focus }));
+    return;
+  }
+
+  // Daily historical snapshots
+  if (req.method === "GET" && pathname === "/v1/history") {
+    const days = Number(url.searchParams.get("days") || 30);
+    res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    res.end(JSON.stringify(getHistory(days)));
+    return;
+  }
+
+  // Outbound signed webhooks
+  if (req.method === "GET" && pathname === "/v1/webhooks") {
+    if (!authorizeAdmin(req)) {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Unauthorized" }));
+      return;
+    }
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ webhooks: listWebhooks() }));
+    return;
+  }
+  if (req.method === "POST" && pathname === "/v1/webhooks") {
+    if (!authorizeAdmin(req)) {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Unauthorized" }));
+      return;
+    }
+    try {
+      const body = await readJsonBody(req);
+      const hook = addWebhook(body || {});
+      res.writeHead(201, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ ok: true, webhook: { id: hook.id, url: hook.url, events: hook.events } }));
+    } catch (err) {
+      res.writeHead(400, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: String(err?.message || "Invalid webhook") }));
+    }
+    return;
+  }
+  if (req.method === "DELETE" && pathname.startsWith("/v1/webhooks/")) {
+    if (!authorizeAdmin(req)) {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Unauthorized" }));
+      return;
+    }
+    const id = pathname.slice("/v1/webhooks/".length).split("/")[0];
+    const ok = removeWebhook(id);
+    res.writeHead(ok ? 200 : 404, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ ok }));
+    return;
+  }
+
+  // Embeddable SVG widget pack
+  if (req.method === "GET" && pathname.startsWith("/v1/widgets/") && pathname.endsWith(".svg")) {
+    const kind = pathname.slice("/v1/widgets/".length, -4).toLowerCase();
+    const svg = renderWidgetSvg(kind, buildPublicState());
+    res.writeHead(200, { "Content-Type": "image/svg+xml; charset=utf-8", "Cache-Control": "no-cache" });
+    res.end(svg);
+    return;
+  }
+
+  // OpenAPI 3.1 spec
+  if (req.method === "GET" && pathname === "/v1/openapi.json") {
+    res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    res.end(JSON.stringify(buildOpenApiSpec(PUBLIC_HUB_BASE)));
+    return;
+  }
+
   res.writeHead(404, { "Content-Type": "application/json" });
   res.end(JSON.stringify({ error: "Not found" }));
 });
@@ -1103,6 +1273,11 @@ setInterval(() => {
   }
 
   vpsSnapshot = getVpsTelemetry();
+  recordDailySnapshot({
+    tracks: store.lbStats?.todayScrobbles || 0,
+    gameMinutes: Math.round(store.gamingStats?.todayMinutes || 0),
+    screenMinutes: Math.round(store.devices?.laptop?.screenTime?.today_minutes || 0),
+  });
   flushStoreIfDue();
   if (changed) scheduleBroadcast();
 }, 15000);
