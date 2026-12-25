@@ -1251,36 +1251,46 @@ def update_screen_time(cfg, active_app, active_game, paused=False):
         "last_played_game": None,
         "last_played_at": None,
     }
-    if os.path.exists(USAGE_FILE):
-        try:
-            with open(USAGE_FILE, "r", encoding="utf-8-sig") as f:
-                loaded = json.load(f)
-                if isinstance(loaded, dict):
-                    data["last_played_game"] = loaded.get("last_played_game")
-                    data["last_played_at"] = loaded.get("last_played_at")
-                    hist = loaded.get("daily_history")
-                    if isinstance(hist, dict):
-                        for d_key, entry in hist.items():
-                            if d_key >= cutoff_35_str and isinstance(entry, dict):
-                                data["daily_history"][d_key] = {
-                                    "apps": {k: float(v) for k, v in (entry.get("apps") or {}).items() if _is_real_user_app(k)},
-                                    "games": {k: float(v) for k, v in (entry.get("games") or {}).items() if str(k).strip().lower() not in ("prometheus", "discord", "spotify")},
-                                }
-                    else:
-                        # Migrate legacy single-day + weekly_apps format into daily_history
-                        prev_date = loaded.get("date")
-                        if prev_date and prev_date >= cutoff_35_str:
-                            data["daily_history"][prev_date] = {
-                                "apps": {k: float(v) for k, v in (loaded.get("apps") or {}).items() if _is_real_user_app(k)},
-                                "games": {k: float(v) for k, v in (loaded.get("games") or {}).items() if str(k).strip().lower() not in ("prometheus", "discord", "spotify")},
-                            }
-                        w_apps = {k: float(v) for k, v in (loaded.get("weekly_apps") or {}).items() if _is_real_user_app(k)}
-                        if w_apps and week_start_str < today_str:
-                            seed_day = week_start_str if prev_date == today_str else (today_dt - timedelta(days=1)).strftime("%Y-%m-%d")
-                            if seed_day not in data["daily_history"]:
-                                data["daily_history"][seed_day] = {"apps": w_apps, "games": {}}
-        except Exception:
-            pass
+    def _load_usage_json(path):
+        with open(path, "r", encoding="utf-8-sig") as f:
+            return json.load(f)
+
+    loaded = None
+    bak_file = USAGE_FILE + ".bak"
+    for cand in (USAGE_FILE, bak_file):
+        if os.path.exists(cand):
+            try:
+                obj = _load_usage_json(cand)
+                if isinstance(obj, dict) and (obj.get("daily_history") or obj.get("apps") or obj.get("weekly_apps")):
+                    loaded = obj
+                    break
+            except Exception:
+                continue
+
+    if isinstance(loaded, dict):
+        data["last_played_game"] = loaded.get("last_played_game")
+        data["last_played_at"] = loaded.get("last_played_at")
+        hist = loaded.get("daily_history")
+        if isinstance(hist, dict):
+            for d_key, entry in hist.items():
+                if d_key >= cutoff_35_str and isinstance(entry, dict):
+                    data["daily_history"][d_key] = {
+                        "apps": {k: float(v) for k, v in (entry.get("apps") or {}).items() if _is_real_user_app(k)},
+                        "games": {k: float(v) for k, v in (entry.get("games") or {}).items() if str(k).strip().lower() not in ("prometheus", "discord", "spotify")},
+                    }
+        else:
+            # Migrate legacy single-day + weekly_apps format into daily_history
+            prev_date = loaded.get("date")
+            if prev_date and prev_date >= cutoff_35_str:
+                data["daily_history"][prev_date] = {
+                    "apps": {k: float(v) for k, v in (loaded.get("apps") or {}).items() if _is_real_user_app(k)},
+                    "games": {k: float(v) for k, v in (loaded.get("games") or {}).items() if str(k).strip().lower() not in ("prometheus", "discord", "spotify")},
+                }
+            w_apps = {k: float(v) for k, v in (loaded.get("weekly_apps") or {}).items() if _is_real_user_app(k)}
+            if w_apps and week_start_str < today_str:
+                seed_day = week_start_str if prev_date == today_str else (today_dt - timedelta(days=1)).strftime("%Y-%m-%d")
+                if seed_day not in data["daily_history"]:
+                    data["daily_history"][seed_day] = {"apps": w_apps, "games": {}}
 
     if today_str not in data["daily_history"]:
         data["daily_history"][today_str] = {"apps": {}, "games": {}}
@@ -1294,8 +1304,14 @@ def update_screen_time(cfg, active_app, active_game, paused=False):
             data["last_played_game"] = active_game
             data["last_played_at"] = int(now * 1000)
         try:
-            with open(USAGE_FILE, "w", encoding="utf-8") as f:
+            tmp_file = USAGE_FILE + ".tmp"
+            with open(tmp_file, "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=2)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp_file, USAGE_FILE)
+            with open(bak_file, "w", encoding="utf-8") as bf:
+                json.dump(data, bf)
         except Exception:
             pass
 
