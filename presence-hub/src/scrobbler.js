@@ -44,8 +44,11 @@ async function submitToListenBrainzWithRetry(entry, attempt = 1) {
       const dup = listens.some((l) => {
         const lt = l.track_metadata?.track_name;
         const la = l.track_metadata?.artist_name;
+        const lClient = String(l.track_metadata?.additional_info?.submission_client || "").toLowerCase();
         const same = trackLookupKey(lt, la) === targetKey || (targetNorm && normalizeMusicText(lt) === targetNorm);
-        return same && Math.abs((l.listened_at || 0) - listenedAt) < minGapSec;
+        // Metrolist logs at track START while Carbon Presence logs at track END (~dur + buffer apart)
+        const gapLimit = lClient.includes("metrolist") ? Math.max(360, Math.floor(safeDurSec * 1.6)) : minGapSec;
+        return same && Math.abs((l.listened_at || 0) - listenedAt) < gapLimit;
       });
       if (dup) return true;
     }
@@ -267,7 +270,11 @@ export async function reconcileWithListenBrainz() {
       const dup = Array.from(mergedMap.values()).some((ex) => {
         const ek = trackLookupKey(ex.title, ex.artist);
         const et = normalizeMusicText(ex.title);
-        return (ek === k || (tNorm && et === tNorm)) && Math.abs(ex.ts - item.ts) <= 240000;
+        const involvesMetrolist =
+          String(ex.device || "").toLowerCase().includes("metrolist") ||
+          String(item.device || "").toLowerCase().includes("metrolist");
+        const maxGapMs = involvesMetrolist ? Math.max(360000, Math.round((item.durationMs || ex.durationMs || 180000) * 1.6)) : 240000;
+        return (ek === k || (tNorm && et === tNorm)) && Math.abs(ex.ts - item.ts) <= maxGapMs;
       });
       if (!dup) mergedMap.set(`${k}:${item.ts}`, item);
     };
