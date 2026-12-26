@@ -3975,20 +3975,20 @@ def sync_worker(state: DesktopAppState):
             is_act_play = bool(valid_m and m.get("isPlaying") and not m.get("isPaused"))
 
             if local_track and (not valid_m or local_track["key"] != cur_key):
-                tail_ms = int(min(20000, max(0, (now_ts - local_track["last_tick"]) * 1000))) if local_track["is_playing"] else 0
+                tail_ms = int(min(15000, max(0, (now_ts - local_track["last_tick"]) * 1000))) if local_track["is_playing"] else 0
                 dur_ms = int(local_track["duration_ms"] or 180000)
                 est_pos = min(dur_ms, local_track["max_pos_ms"] + tail_ms) if local_track.get("saw_playing") else 0
-                real_listened_ms = int(local_track["active_ms"] + tail_ms) if local_track.get("saw_playing") else 0
-                req_ms = max(30000, min(int(dur_ms * 0.96), dur_ms - 5000))
-                min_real_ms = max(30000, min(int(dur_ms * 0.85), dur_ms - 15000))
-                if not local_track.get("scrobbled") and local_track.get("has_real_dur") and dur_ms > 30000 and local_track.get("saw_playing") and est_pos >= req_ms and real_listened_ms >= min_real_ms:
+                total_active_ms = int(local_track["active_ms"] + tail_ms) if local_track.get("saw_playing") else 0
+                req_ms = max(30000, min(int(dur_ms * 0.98), dur_ms - 2500))
+                did_advance = (local_track["max_pos_ms"] - local_track.get("min_pos_ms", local_track["max_pos_ms"])) >= 500 or total_active_ms >= 1500
+                if not local_track.get("scrobbled") and local_track.get("has_real_dur") and dur_ms > 30000 and local_track.get("saw_playing") and est_pos >= req_ms and did_advance and total_active_ms >= 1000:
                     q = _load_queue()
                     q.append({
                         "key": local_track["key"],
                         "title": local_track["title"],
                         "artist": local_track["artist"],
                         "durationMs": dur_ms,
-                        "listenedMs": min(dur_ms, real_listened_ms),
+                        "listenedMs": dur_ms,
                     })
                     _save_queue(q)
                 local_track = None
@@ -4001,23 +4001,24 @@ def sync_worker(state: DesktopAppState):
                 if not local_track or local_track["key"] != cur_key:
                     local_track = {
                         "key": cur_key, "title": m.get("title"), "artist": m.get("artist") or "Unknown Artist",
-                        "duration_ms": dur_ms, "has_real_dur": has_real_dur, "active_ms": 0, "max_pos_ms": pos_ms, "last_tick": now_ts,
+                        "duration_ms": dur_ms, "has_real_dur": has_real_dur, "active_ms": 0, "min_pos_ms": pos_ms, "max_pos_ms": pos_ms, "last_tick": now_ts,
                         "is_playing": is_act_play, "saw_playing": is_act_play, "scrobbled": False,
                     }
                 else:
                     if local_track["is_playing"] and is_act_play:
-                        local_track["active_ms"] += int(min(20000, max(0, (now_ts - local_track["last_tick"]) * 1000)))
+                        local_track["active_ms"] += int(min(15000, max(0, (now_ts - local_track["last_tick"]) * 1000)))
                     if is_act_play:
                         local_track["saw_playing"] = True
                     local_track["last_tick"] = now_ts
                     local_track["is_playing"] = is_act_play
+                    local_track["min_pos_ms"] = min(local_track.get("min_pos_ms", pos_ms), pos_ms)
                     local_track["max_pos_ms"] = max(local_track["max_pos_ms"], pos_ms)
                     if has_real_dur:
                         local_track["duration_ms"] = raw_dur_ms
                         local_track["has_real_dur"] = True
-                    req_now = max(30000, min(int(local_track["duration_ms"] * 0.98), local_track["duration_ms"] - 3000))
-                    min_now = max(30000, min(int(local_track["duration_ms"] * 0.85), local_track["duration_ms"] - 15000))
-                    if not local_track.get("scrobbled") and local_track.get("has_real_dur") and local_track.get("saw_playing") and local_track["max_pos_ms"] >= req_now and local_track["active_ms"] >= min_now:
+                    req_now = max(30000, min(int(local_track["duration_ms"] * 0.98), local_track["duration_ms"] - 2000))
+                    did_adv_now = (local_track["max_pos_ms"] - local_track.get("min_pos_ms", local_track["max_pos_ms"])) >= 500
+                    if not local_track.get("scrobbled") and local_track.get("has_real_dur") and local_track.get("saw_playing") and local_track["max_pos_ms"] >= req_now and did_adv_now and local_track["active_ms"] >= 1000:
                         local_track["scrobbled"] = True
                         q = _load_queue()
                         q.append({
@@ -4025,7 +4026,7 @@ def sync_worker(state: DesktopAppState):
                             "title": local_track["title"],
                             "artist": local_track["artist"],
                             "durationMs": int(local_track["duration_ms"]),
-                            "listenedMs": min(int(local_track["duration_ms"]), int(local_track["active_ms"])),
+                            "listenedMs": int(local_track["duration_ms"]),
                         })
                         _save_queue(q)
 
