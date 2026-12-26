@@ -3902,6 +3902,8 @@ def sync_worker(state: DesktopAppState):
     last_push = 0.0
     last_app_scan = 0.0
     last_sig = None
+    fail_streak = 0
+    next_retry_ts = 0.0
 
     while not state.stop_event.is_set():
         try:
@@ -4129,7 +4131,7 @@ def sync_worker(state: DesktopAppState):
             # Website-only Discord channel/DM presence: never override Discord profile RPC so games (e.g. ROBLOX) show natively on Discord
             discord_ipc.clear()
 
-            if sig != last_sig or first_completed or now_ts - last_push >= 1.5:
+            if sig != last_sig or ((first_completed or now_ts - last_push >= 1.5) and now_ts >= next_retry_ts):
                 token = cfg.get("token", "").strip()
                 hub_url = cfg.get("hub_url", DEFAULT_HUB_URL).strip()
                 ok = False
@@ -4176,9 +4178,15 @@ def sync_worker(state: DesktopAppState):
                     except Exception as e:
                         print("[sync] post error:", e, flush=True)
                         ok = False
-                    if ok and first_completed:
-                        q.pop(0)
-                        _save_queue(q)
+                    if ok:
+                        fail_streak = 0
+                        next_retry_ts = 0.0
+                        if first_completed:
+                            q.pop(0)
+                            _save_queue(q)
+                    else:
+                        fail_streak = min(fail_streak + 1, 5)
+                        next_retry_ts = now_ts + min(15.0, float(2 ** (fail_streak - 1)))
                 with state.lock:
                     state.live_media = m
                     state.live_game = game

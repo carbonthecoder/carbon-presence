@@ -659,7 +659,17 @@ async function handleIngest(body, nowMs) {
           ? String(incomingMedia.artist).trim()
           : (resolvedArt.resolvedArtist || "Unknown Artist");
       const finalDur = durMs > 30000 ? durMs : (resolvedArt.durationMs || 180000);
-      const startedAt = isPaused ? (prevSlot?.startedAt || nowMs - heldPos) : nowMs - heldPos;
+      const incStartedAt = Number(incomingMedia.startedAt || incomingMedia.started_at || 0);
+      const validIncStartedAt =
+        !isPaused && incStartedAt > 0 && incStartedAt >= nowMs - finalDur - 5000 && incStartedAt <= nowMs + 5000;
+      const validIncPausedAt =
+        isPaused && incPausedAt > 0 && incPausedAt >= nowMs - 5 * 60 * 1000 && incPausedAt <= nowMs + 5000;
+      const startedAt = isPaused
+        ? (prevSlot?.startedAt || nowMs - heldPos)
+        : (validIncStartedAt ? incStartedAt : nowMs - heldPos);
+      const resolvedPausedAt = isPaused
+        ? (validIncPausedAt ? incPausedAt : (prevSame && prevSlot.pausedAt ? prevSlot.pausedAt : nowMs))
+        : null;
 
       const slotEntry = {
         key: trackLookupKey(incomingMedia.title, cleanArtist),
@@ -670,7 +680,7 @@ async function handleIngest(body, nowMs) {
         durationMs: finalDur,
         progressMs: Math.min(finalDur, heldPos),
         startedAt,
-        pausedAt: isPaused ? (prevSame && prevSlot.pausedAt ? prevSlot.pausedAt : nowMs) : null,
+        pausedAt: resolvedPausedAt,
         isPaused,
         device: devRaw,
         app: String(incomingMedia.app || incomingMedia.packageName || "").trim(),
