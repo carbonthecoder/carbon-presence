@@ -4138,6 +4138,8 @@ def sync_worker(state: DesktopAppState):
                 if token and hub_url:
                     payload = {
                         "device": "laptop",
+                        "os": "windows",
+                        "osLabel": "windows",
                         "activeApp": screen_stats.get("active_app"),
                         "workspace": ws_label,
                         "workspaceApp": ws_app,

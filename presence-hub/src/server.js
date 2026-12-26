@@ -463,6 +463,8 @@ export function buildPublicState() {
             disk: privacy.hardware ? (laptop.disk || null) : null,
             network: privacy.hardware ? (laptop.network || null) : null,
             uptimeSeconds: privacy.hardware ? (laptop.uptimeSeconds || 0) : 0,
+            os: laptop.os || null,
+            osLabel: laptop.osLabel || null,
             screenTime: privacy.hardware ? (laptop.screenTime || null) : null,
           }
         : null,
@@ -583,6 +585,8 @@ async function handleIngest(body, nowMs) {
       disk: body.disk || null,
       network: body.network || null,
       uptimeSeconds: Number(body.uptimeSeconds ?? body.uptime_seconds ?? 0),
+      os: body.os ? String(body.os).toLowerCase().slice(0, 32) : (prevLaptop?.os || null),
+      osLabel: body.osLabel ? String(body.osLabel).slice(0, 40) : (prevLaptop?.osLabel || null),
       screenTime: body.screenTime || body.screen_time || null,
     };
     const gameName = body.game || body.gaming?.current_game || null;

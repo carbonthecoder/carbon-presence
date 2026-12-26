@@ -25,7 +25,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import psutil
 
 APP_VERSION = "2.1.0"
-DEFAULT_HUB_URL = "https://carbon.is-a.dev/presence/v1/ingest"
+DEFAULT_HUB_URL = "https://git.carbon.is-a.dev/presence/v1/ingest"
 DATA_DIR = os.path.join(os.path.expanduser("~"), ".config", "carbon-presence")
 CONFIG_FILE = os.path.join(DATA_DIR, "config.json")
 USAGE_FILE = os.path.join(DATA_DIR, "app_usage.json")
@@ -777,6 +777,27 @@ def pair_with_code(state: AppState, code: str):
         return {"ok": False, "error": str(e)}
 
 
+def _detect_linux_os():
+    os_id = "linux"
+    os_label = "linux"
+    try:
+        data = {}
+        with open("/etc/os-release", "r", encoding="utf-8") as f:
+            for raw in f:
+                if "=" in raw:
+                    k, v = raw.strip().split("=", 1)
+                    data[k] = v.strip().strip('"').strip("'")
+        raw_id = (data.get("ID") or "").lower()
+        name = (data.get("NAME") or data.get("PRETTY_NAME") or "linux").strip()
+        if "endeavour" in raw_id or "endeavour" in name.lower():
+            return "endeavouros", "endeavour linux"
+        os_id = raw_id or "linux"
+        os_label = name.lower()
+    except Exception:
+        pass
+    return os_id, os_label
+
+
 def sync_worker(state: AppState):
     local_track = None
     last_push = 0.0
@@ -900,8 +921,11 @@ def sync_worker(state: AppState):
             hub_url = str(cfg.get("hub_url") or DEFAULT_HUB_URL).strip()
             ok = False
             if token and hub_url and (now_ts - last_push >= 2.0 or q):
+                os_id, os_label = _detect_linux_os()
                 payload = {
-                    "device": "linux",
+                    "device": "laptop",
+                    "os": os_id,
+                    "osLabel": os_label,
                     "activeApp": screen_stats.get("active_app"),
                     "workspace": ws_label,
                     "workspaceApp": ws_app,
