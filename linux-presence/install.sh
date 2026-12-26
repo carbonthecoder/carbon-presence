@@ -55,8 +55,15 @@ systemctl --user daemon-reload || true
 systemctl --user enable --now carbon-presence.service || true
 
 if [ -f "$HOME/.config/carbon-presence/config.json" ]; then
-  python3 -c 'import json,pathlib; p=pathlib.Path.home()/".config/carbon-presence/config.json"; d=json.loads(p.read_text()); u=str(d.get("hub_url","")); 
-if "git.carbon.is-a.dev" in u or not u: d["hub_url"]="https://carbon-presence.cleverai001.workers.dev/v1/ingest"; p.write_text(json.dumps(d,indent=2))' 2>/dev/null || true
+  python3 - <<'PY' 2>/dev/null || true
+import json, pathlib
+p = pathlib.Path.home() / ".config/carbon-presence/config.json"
+d = json.loads(p.read_text(encoding="utf-8"))
+u = str(d.get("hub_url", ""))
+if "git.carbon.is-a.dev" in u or not u:
+    d["hub_url"] = "https://carbon-presence.cleverai001.workers.dev/v1/ingest"
+    p.write_text(json.dumps(d, indent=2), encoding="utf-8")
+PY
 fi
 
 systemctl --user restart carbon-presence.service || true
