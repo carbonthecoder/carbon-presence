@@ -3902,7 +3902,7 @@ def sync_worker(state: DesktopAppState):
             with state.lock:
                 cfg = dict(state.cfg)
 
-            if time.time() - last_app_scan >= 10.0:
+            if time.time() - last_app_scan >= 60.0:
                 scanned = state.scan_running_apps()
                 with state.lock:
                     state.cached_apps = scanned
@@ -3935,11 +3935,10 @@ def sync_worker(state: DesktopAppState):
             m = None if snoozed else get_windows_media(cfg)
             game, game_started_at = (None, None) if snoozed else detect_game_with_start(cfg, app_name, exe_path, proc_name)
             ws_label, ws_app, ws_detail, ws_kind, ws_lang, ws_branch = (None, None, None, None, None, None) if snoozed else extract_workspace_label(cfg, app_name, proc_name)
-            discord_running = False
-            try:
-                discord_running = any("discord" in (p.info.get("name") or "").lower() for p in psutil.process_iter(["name"]))
-            except Exception:
-                pass
+            discord_running = any(
+                ("discord" in pname or "rustcord" in pname)
+                for pname, _, _ in _get_cached_procs(10.0)
+            )
 
             idle_sec = get_idle_seconds()
             screen_idle = is_workstation_locked() or idle_sec >= 180
