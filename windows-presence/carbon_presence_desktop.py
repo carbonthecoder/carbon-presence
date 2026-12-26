@@ -157,7 +157,7 @@ DEFAULT_CONFIG = {
     "dm_auto_mask_end": 7,
     "hide_discord": False,
     "discord_late_night": True,
-    "discord_weekend": True,
+    "discord_weekend": False,
     "discord_smart_verbs": True,
     "discord_high_ping": True,
     "discord_return_flash": True,
@@ -830,8 +830,6 @@ def _parse_discord_status(
             return _finish(lines["post_coding_state"], lines["post_coding_detail"])
         if is_late_night:
             return _finish(lines["late_night_state"], lines["late_night_detail"])
-        if is_weekend:
-            return _finish(lines["weekend_state"], lines["weekend_detail"])
         return _finish(_pick_sub(lines["scrolling_state"]), lines["scrolling_detail"])
     if low == "friends":
         return _finish(lines["friends_state"], lines["friends_detail"])
