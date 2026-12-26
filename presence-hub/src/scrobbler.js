@@ -159,13 +159,14 @@ export function trackMusicProgress(incoming, deviceName, nowMs) {
   let activeSession = activeSessions.get(dev) || null;
 
   if (activeSession && (!valid || activeSession.key !== curKey)) {
-    const tailMs = activeSession.isPlaying ? Math.min(45000, Math.max(0, nowMs - activeSession.lastTick)) : 0;
+    const tailMs = activeSession.isPlaying ? Math.min(20000, Math.max(0, nowMs - activeSession.lastTick)) : 0;
     const durMs = activeSession.durationMs || 180000;
     const estEndPos = Math.min(durMs, activeSession.maxPosMs + tailMs);
-    const listenedMs = activeSession.sawPlaying ? Math.min(durMs, Math.max(activeSession.activePlayMs, activeSession.maxPosMs) + tailMs) : 0;
+    const realListenedMs = activeSession.sawPlaying ? activeSession.activePlayMs + tailMs : 0;
     const reachedEnd = estEndPos >= Math.max(30000, Math.min(Math.floor(durMs * 0.96), durMs - 5000));
-    const minRealMs = Math.max(30000, Math.min(Math.floor(durMs * 0.5), 240000));
-    if (!activeSession.scrobbled && activeSession.sawPlaying && reachedEnd && Math.max(activeSession.activePlayMs, activeSession.maxPosMs) >= minRealMs) {
+    // Strictly require real accumulated wall-clock listening time (>= 85% of song, never position alone!)
+    const minRealMs = Math.max(30000, Math.min(Math.floor(durMs * 0.85), durMs - 15000));
+    if (!activeSession.scrobbled && activeSession.sawPlaying && activeSession.hasRealDuration && reachedEnd && realListenedMs >= minRealMs) {
       activeSession.scrobbled = true;
       recordCompletedTrack({
         title: activeSession.title,
@@ -173,7 +174,7 @@ export function trackMusicProgress(incoming, deviceName, nowMs) {
         album: activeSession.album,
         cover: activeSession.cover,
         durationMs: durMs,
-        listenedMs: Math.max(listenedMs, durMs),
+        listenedMs: Math.min(durMs, realListenedMs),
         ts: nowMs,
         device: activeSession.sourceDevice || dev,
       });
@@ -184,7 +185,9 @@ export function trackMusicProgress(incoming, deviceName, nowMs) {
 
   if (valid && curKey) {
     const posMs = Math.max(0, Number(incoming.progressMs || 0));
-    const durMs = Math.max(30000, Number(incoming.durationMs || 180000));
+    const rawDurMs = Number(incoming.durationMs || 0);
+    const hasRealDur = rawDurMs > 30000;
+    const durMs = hasRealDur ? rawDurMs : 180000;
     if (!activeSession || activeSession.key !== curKey) {
       activeSession = {
         key: curKey,
@@ -193,6 +196,7 @@ export function trackMusicProgress(incoming, deviceName, nowMs) {
         album: incoming.album || "",
         cover: incoming.cover || "",
         durationMs: durMs,
+        hasRealDuration: hasRealDur,
         activePlayMs: 0,
         maxPosMs: posMs,
         lastTick: nowMs,
@@ -204,7 +208,7 @@ export function trackMusicProgress(incoming, deviceName, nowMs) {
       activeSessions.set(dev, activeSession);
     } else {
       if (activeSession.isPlaying && isPlay) {
-        activeSession.activePlayMs += Math.min(60000, Math.max(0, nowMs - activeSession.lastTick));
+        activeSession.activePlayMs += Math.min(20000, Math.max(0, nowMs - activeSession.lastTick));
       }
       if (isPlay) activeSession.sawPlaying = true;
       activeSession.lastTick = nowMs;
@@ -212,13 +216,16 @@ export function trackMusicProgress(incoming, deviceName, nowMs) {
       activeSession.sourceDevice = dev;
       if (incoming.cover) activeSession.cover = incoming.cover;
       if (posMs > activeSession.maxPosMs) activeSession.maxPosMs = posMs;
-      if (incoming.durationMs > 30000) activeSession.durationMs = incoming.durationMs;
+      if (hasRealDur) {
+        activeSession.durationMs = rawDurMs;
+        activeSession.hasRealDuration = true;
+      }
 
-      // Record immediately as soon as the track hits >= 98% (or dur - 3s) without waiting for next track
+      // Record immediately as soon as the track hits >= 98% (or dur - 3s) WITH real wall-clock listen time >= 85%
       const d = activeSession.durationMs || 180000;
       const reachedEndNow = posMs >= Math.max(30000, Math.min(Math.floor(d * 0.98), d - 3000));
-      const minRealNow = Math.max(30000, Math.min(Math.floor(d * 0.5), 240000));
-      if (!activeSession.scrobbled && activeSession.sawPlaying && reachedEndNow && Math.max(activeSession.activePlayMs, activeSession.maxPosMs) >= minRealNow) {
+      const minRealNow = Math.max(30000, Math.min(Math.floor(d * 0.85), d - 15000));
+      if (!activeSession.scrobbled && activeSession.sawPlaying && activeSession.hasRealDuration && reachedEndNow && activeSession.activePlayMs >= minRealNow) {
         activeSession.scrobbled = true;
         recordCompletedTrack({
           title: activeSession.title,
@@ -226,7 +233,7 @@ export function trackMusicProgress(incoming, deviceName, nowMs) {
           album: activeSession.album,
           cover: activeSession.cover,
           durationMs: d,
-          listenedMs: d,
+          listenedMs: Math.min(d, activeSession.activePlayMs),
           ts: nowMs,
           device: activeSession.sourceDevice || dev,
         });

@@ -1015,6 +1015,27 @@ def get_discord_rpc_game():
     return _cached_discord_game
 
 
+_proc_scan_cache = {"ts": 0.0, "procs": []}
+
+
+def _get_cached_procs(ttl=10.0):
+    now = time.time()
+    if now - _proc_scan_cache["ts"] < ttl and _proc_scan_cache["procs"]:
+        return _proc_scan_cache["procs"]
+    items = []
+    try:
+        for proc in psutil.process_iter(["name", "exe", "create_time"]):
+            pname = (proc.info.get("name") or "").lower().replace(".exe", "")
+            if not pname:
+                continue
+            items.append((pname, (proc.info.get("exe") or "").lower(), proc.info.get("create_time")))
+    except Exception:
+        pass
+    _proc_scan_cache["ts"] = now
+    _proc_scan_cache["procs"] = items
+    return items
+
+
 def detect_game_with_start(cfg, app_name, exe_path, proc_name):
     if cfg.get("auto_game_exe", True):
         proc_base = (proc_name or "").lower().replace(".exe", "")
@@ -1025,21 +1046,15 @@ def detect_game_with_start(cfg, app_name, exe_path, proc_name):
                     return title, None
             if path_lower and any(marker in path_lower for marker in GAME_PATH_MARKERS):
                 return (app_name or proc_base.capitalize()), None
-        try:
-            for proc in psutil.process_iter(["name", "exe", "create_time"]):
-                pname = (proc.info.get("name") or "").lower().replace(".exe", "")
-                if not pname or any(ex in pname for ex in LAUNCHER_EXCLUSIONS):
-                    continue
-                ct = proc.info.get("create_time")
-                start_ms = int(ct * 1000) if ct else None
-                for key, title in GAME_PROCESS_ALIASES.items():
-                    if key in pname:
-                        return title, start_ms
-                pexe = (proc.info.get("exe") or "").lower()
-                if pexe and any(marker in pexe for marker in GAME_PATH_MARKERS):
-                    return pname.capitalize(), start_ms
-        except Exception:
-            pass
+        for pname, pexe, ct in _get_cached_procs(10.0):
+            if any(ex in pname for ex in LAUNCHER_EXCLUSIONS):
+                continue
+            start_ms = int(ct * 1000) if ct else None
+            for key, title in GAME_PROCESS_ALIASES.items():
+                if key in pname:
+                    return title, start_ms
+            if pexe and any(marker in pexe for marker in GAME_PATH_MARKERS):
+                return pname.capitalize(), start_ms
     if "discord.exe" in cfg.get("allowed_apps", []):
         return get_discord_rpc_game(), None
     return None, None
@@ -1142,6 +1157,14 @@ async def _fetch_smtc_media_async(cfg):
         live_pos_ms = min(dur_ms, max(0, live_pos_ms))
 
     t_low, a_low = title.lower(), artist.lower()
+    if (
+        t_low in ("a site is playing media", "incognito tab", "inprivate tab", "private browsing")
+        or a_low in ("incognito tab", "inprivate tab", "private browsing")
+        or "a site is playing media" in t_low
+        or "incognito tab" in a_low
+        or "inprivate tab" in a_low
+    ):
+        return None
     is_ad = media_kind == "music" and (
         t_low in ("advertisement", "spotify", "spotify free", "audio ad", "mohammed ibrahim")
         or t_low.startswith("advertisement")
@@ -3947,46 +3970,49 @@ def sync_worker(state: DesktopAppState):
             is_act_play = bool(valid_m and m.get("isPlaying") and not m.get("isPaused"))
 
             if local_track and (not valid_m or local_track["key"] != cur_key):
-                tail_ms = int(min(45000, max(0, (now_ts - local_track["last_tick"]) * 1000))) if local_track["is_playing"] else 0
+                tail_ms = int(min(20000, max(0, (now_ts - local_track["last_tick"]) * 1000))) if local_track["is_playing"] else 0
                 dur_ms = int(local_track["duration_ms"] or 180000)
                 est_pos = min(dur_ms, local_track["max_pos_ms"] + tail_ms) if local_track.get("saw_playing") else 0
-                listened_ms = min(dur_ms, max(local_track["active_ms"], local_track["max_pos_ms"]) + tail_ms) if local_track.get("saw_playing") else 0
+                real_listened_ms = int(local_track["active_ms"] + tail_ms) if local_track.get("saw_playing") else 0
                 req_ms = max(30000, min(int(dur_ms * 0.96), dur_ms - 5000))
-                min_real_ms = max(30000, min(int(dur_ms * 0.50), 240000))
-                if not local_track.get("scrobbled") and dur_ms > 30000 and local_track.get("saw_playing") and est_pos >= req_ms and max(local_track["active_ms"], local_track["max_pos_ms"]) >= min_real_ms:
+                min_real_ms = max(30000, min(int(dur_ms * 0.85), dur_ms - 15000))
+                if not local_track.get("scrobbled") and local_track.get("has_real_dur") and dur_ms > 30000 and local_track.get("saw_playing") and est_pos >= req_ms and real_listened_ms >= min_real_ms:
                     q = _load_queue()
                     q.append({
                         "key": local_track["key"],
                         "title": local_track["title"],
                         "artist": local_track["artist"],
                         "durationMs": dur_ms,
-                        "listenedMs": max(listened_ms, dur_ms),
+                        "listenedMs": min(dur_ms, real_listened_ms),
                     })
                     _save_queue(q)
                 local_track = None
 
             if valid_m and cur_key:
                 pos_ms = int(m.get("positionMs") or 0)
-                dur_ms = int(m.get("durationMs") or 180000)
+                raw_dur_ms = int(m.get("durationMs") or 0)
+                has_real_dur = raw_dur_ms > 30000
+                dur_ms = raw_dur_ms if has_real_dur else 180000
                 if not local_track or local_track["key"] != cur_key:
                     local_track = {
                         "key": cur_key, "title": m.get("title"), "artist": m.get("artist") or "Unknown Artist",
-                        "duration_ms": dur_ms, "active_ms": 0, "max_pos_ms": pos_ms, "last_tick": now_ts,
+                        "duration_ms": dur_ms, "has_real_dur": has_real_dur, "active_ms": 0, "max_pos_ms": pos_ms, "last_tick": now_ts,
                         "is_playing": is_act_play, "saw_playing": is_act_play, "scrobbled": False,
                     }
                 else:
                     if local_track["is_playing"] and is_act_play:
-                        local_track["active_ms"] += int(min(60000, max(0, (now_ts - local_track["last_tick"]) * 1000)))
+                        local_track["active_ms"] += int(min(20000, max(0, (now_ts - local_track["last_tick"]) * 1000)))
                     if is_act_play:
                         local_track["saw_playing"] = True
                     local_track["last_tick"] = now_ts
                     local_track["is_playing"] = is_act_play
                     local_track["max_pos_ms"] = max(local_track["max_pos_ms"], pos_ms)
-                    if dur_ms > 30000:
-                        local_track["duration_ms"] = dur_ms
+                    if has_real_dur:
+                        local_track["duration_ms"] = raw_dur_ms
+                        local_track["has_real_dur"] = True
                     req_now = max(30000, min(int(local_track["duration_ms"] * 0.98), local_track["duration_ms"] - 3000))
-                    min_now = max(30000, min(int(local_track["duration_ms"] * 0.50), 240000))
-                    if not local_track.get("scrobbled") and local_track.get("saw_playing") and local_track["max_pos_ms"] >= req_now and max(local_track["active_ms"], local_track["max_pos_ms"]) >= min_now:
+                    min_now = max(30000, min(int(local_track["duration_ms"] * 0.85), local_track["duration_ms"] - 15000))
+                    if not local_track.get("scrobbled") and local_track.get("has_real_dur") and local_track.get("saw_playing") and local_track["max_pos_ms"] >= req_now and local_track["active_ms"] >= min_now:
                         local_track["scrobbled"] = True
                         q = _load_queue()
                         q.append({
@@ -3994,7 +4020,7 @@ def sync_worker(state: DesktopAppState):
                             "title": local_track["title"],
                             "artist": local_track["artist"],
                             "durationMs": int(local_track["duration_ms"]),
-                            "listenedMs": int(local_track["duration_ms"]),
+                            "listenedMs": min(int(local_track["duration_ms"]), int(local_track["active_ms"])),
                         })
                         _save_queue(q)
 
@@ -4015,13 +4041,10 @@ def sync_worker(state: DesktopAppState):
             post_coding_active = (now_ts - getattr(state, "_last_editor_ts", 0.0)) <= 120.0
             obs_active = False
             if cfg.get("discord_obs_safe_mode", True):
-                try:
-                    obs_active = any(
-                        (p.info.get("name") or "").lower() in ("obs64.exe", "obs32.exe", "obs.exe", "streamlabs desktop.exe")
-                        for p in psutil.process_iter(["name"])
-                    )
-                except Exception:
-                    pass
+                obs_active = any(
+                    pname in ("obs64", "obs32", "obs", "streamlabs desktop")
+                    for pname, _, _ in _get_cached_procs(10.0)
+                )
 
             dc_hide = bool(cfg.get("hide_discord", False))
             dc_in_vc = discord_running and not dc_hide and _is_discord_mic_in_use()

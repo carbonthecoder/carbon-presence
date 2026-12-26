@@ -289,8 +289,8 @@ function pickBestMusicSlot(nowMs) {
   for (const slot of ["laptop", "phone", "tv"]) {
     const ms = store.deviceMusic?.[slot];
     if (!ms || !ms.title) continue;
-    const isStalePlay = !ms.isPaused && nowMs - ms.lastSeenAt >= 90000;
-    const isStalePause = ms.isPaused && ms.pausedAt && nowMs - ms.pausedAt >= 4 * 60 * 1000;
+    const isStalePlay = !ms.isPaused && nowMs - ms.lastSeenAt >= 30000;
+    const isStalePause = ms.isPaused && ms.pausedAt && nowMs - ms.pausedAt >= 2 * 60 * 1000;
     if (isStalePlay || isStalePause) continue;
     candidates.push(ms);
   }
@@ -637,7 +637,7 @@ async function handleIngest(body, nowMs) {
         suppressedPausedSlot[slot] = null;
       } else if (
         (suppressed && suppressed.key === incKey && Math.abs(posMs - suppressed.posMs) <= 2500) ||
-        (!prevSlot && incPausedAt > 0 && nowMs - incPausedAt >= 4 * 60 * 1000)
+        (!prevSlot && incPausedAt > 0 && nowMs - incPausedAt >= 2 * 60 * 1000)
       ) {
         markDirty(false);
         return { ok: true, suppressedStalePause: true };

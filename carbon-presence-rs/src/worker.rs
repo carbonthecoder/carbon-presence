@@ -292,7 +292,7 @@ pub fn spawn_worker(shared: Arc<SharedState>, ctx: Option<egui::Context>) {
                     }
                     if dur >= 30.0 && !tp.scrobbled {
                         let reached_end = m.position_sec >= (dur * 0.96).max(dur - 5.0);
-                        let listened_enough = tp.active_listen_sec.max(m.position_sec) >= (dur * 0.50).min(240.0).max(30.0);
+                        let listened_enough = tp.active_listen_sec >= (dur * 0.85).min((dur - 15.0).max(30.0));
                         let dur_ms = (tp.duration_sec * 1000.0).round() as u64;
                         let listened_ms = (tp.active_listen_sec * 1000.0).round() as u64;
                         if m.playing && reached_end && listened_enough {
@@ -303,7 +303,7 @@ pub fn spawn_worker(shared: Arc<SharedState>, ctx: Option<egui::Context>) {
                                 "artist": tp.artist,
                                 "album": tp.album,
                                 "durationMs": dur_ms,
-                                "listenedMs": listened_ms.max(dur_ms),
+                                "listenedMs": listened_ms.min(dur_ms),
                                 "completedAt": chrono::Utc::now().to_rfc3339(),
                             }));
                             if queue.len() > 200 {

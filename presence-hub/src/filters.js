@@ -8,8 +8,12 @@ const AD_EXACT_TITLES = new Set([
   "spotify premium",
   "sponsored",
   "commercial",
+  "a site is playing media",
+  "incognito tab",
+  "inprivate tab",
+  "private browsing",
 ]);
-const AD_EXACT_ARTISTS = new Set(["spotify", "advertisement", "audio ad", "sponsored"]);
+const AD_EXACT_ARTISTS = new Set(["spotify", "advertisement", "audio ad", "sponsored", "incognito tab", "inprivate tab", "private browsing"]);
 const AD_SUBSTRINGS = [
   "advertisement",
   "audio ad",
@@ -17,10 +21,14 @@ const AD_SUBSTRINGS = [
   "get spotify premium",
   "try spotify premium",
   "watch this short video",
+  "a site is playing media",
+  "incognito tab",
+  "inprivate tab",
 ];
 
 const MUSIC_PACKAGES = [
   "spotify",
+  "metrolist",
   "youtube.music",
   "youtube music",
   "music.youtube",
@@ -141,8 +149,8 @@ export function hasMetScrobbleThreshold(listenedMs, durationMs) {
     return false;
   }
   const safeDur = typeof durationMs === "number" && durationMs > 30000 ? durationMs : 180000;
-  // Require real listening (>= 50% or 4 min) when the caller verifies end-of-track, or >= 96% standalone
-  const minListen = Math.max(30000, Math.min(Math.floor(safeDur * 0.5), 240000));
+  // Strictly require real accumulated wall-clock listening (>= 85% of song, or within 15s of end)
+  const minListen = Math.max(30000, Math.min(Math.floor(safeDur * 0.85), safeDur - 15000));
   return listenedMs >= minListen;
 }
 
