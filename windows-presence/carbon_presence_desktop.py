@@ -198,6 +198,7 @@ DEFAULT_CONFIG = {
         "antigravity.exe",
         "robloxplayerbeta.exe",
         "discord.exe",
+        "rustcord.exe",
     ],
     "app_kinds": {
         "metrolist.exe": "music",
@@ -479,6 +480,7 @@ APP_FRIENDLY_NAMES = {
     "blender.exe": "Blender",
     "obs64.exe": "OBS Studio",
     "discord.exe": "Discord",
+    "rustcord.exe": "Discord",
     "spotify.exe": "Spotify",
     "notion.exe": "Notion",
     "obsidian.exe": "Obsidian",
@@ -600,6 +602,13 @@ def _is_hour_in_window(hour, start_h, end_h):
     return hour >= start_h or hour < end_h
 
 
+DISCORD_PROCS = {"discord.exe", "discordcanary.exe", "discordptb.exe", "rustcord.exe"}
+
+
+def _is_discord_proc(proc_name):
+    return (proc_name or "").lower() in DISCORD_PROCS
+
+
 def _is_foreground_fullscreen():
     try:
         hwnd = user32.GetForegroundWindow()
@@ -609,7 +618,7 @@ def _is_foreground_fullscreen():
         user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
         if pid.value:
             pname = psutil.Process(pid.value).name().lower()
-            if pname in ("explorer.exe", "discord.exe", "searchhost.exe", "shellexperiencehost.exe"):
+            if pname in DISCORD_PROCS or pname in ("explorer.exe", "searchhost.exe", "shellexperiencehost.exe"):
                 return False
         rect = ctypes.wintypes.RECT()
         if not user32.GetWindowRect(hwnd, ctypes.byref(rect)):
@@ -622,7 +631,7 @@ def _is_foreground_fullscreen():
 
 
 def _is_user_typing_in_discord(proc_name):
-    if (proc_name or "").lower() != "discord.exe":
+    if not _is_discord_proc(proc_name):
         return False
     try:
         for vk in list(range(0x41, 0x5B)) + [0x20, 0x08, 0x0D]:
@@ -864,13 +873,13 @@ def _find_discord_window_title():
             if not user32.IsWindowVisible(hwnd):
                 return True
             t = _clean_window_title(_read_window_title(hwnd))
-            if t and (t.lower() == "discord" or re.search(r"[-–—]\s*Discord$", t, re.IGNORECASE)):
+            if t and (t.lower() in ("discord", "rustcord") or re.search(r"[-–—]\s*(Discord|RustCord)$", t, re.IGNORECASE)):
                 pid = ctypes.wintypes.DWORD()
                 user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
                 try:
                     pname = psutil.Process(pid.value).name().lower()
-                    if "discord" in pname:
-                        found.append(t)
+                    if "discord" in pname or "rustcord" in pname:
+                        found.append("Discord" if t.lower() == "rustcord" else re.sub(r"([-–—]\s*)RustCord$", r"\1Discord", t, flags=re.IGNORECASE))
                         return False
                 except Exception:
                     pass
@@ -900,13 +909,13 @@ def extract_workspace_label(cfg, app_name, proc_name):
         hwnd = user32.GetForegroundWindow()
         raw_title = _clean_window_title(_read_window_title(hwnd))
 
-        # Only parse Discord status when Discord.exe itself is the active window (never mix Brave/browser titles into Discord)
-        dc_title = raw_title if p_low == "discord.exe" else None
+        # Only parse Discord status when Discord/RustCord itself is the active window (never mix Brave/browser titles into Discord)
+        dc_title = ("Discord" if raw_title.lower() == "rustcord" else raw_title) if _is_discord_proc(p_low) else None
 
         if dc_title is not None and not re.search(r"[-–—]\s*(Brave|Google Chrome|Chrome|Microsoft Edge|Edge|Firefox)$", dc_title, re.IGNORECASE):
             if cfg.get("hide_discord", False):
                 return None, None, None, None, None, None
-            dc_custom = str(custom_map.get("discord.exe", "") or "").strip()
+            dc_custom = str(custom_map.get(p_low, "") or custom_map.get("discord.exe", "") or "").strip()
             if dc_custom:
                 return "Discord", "Discord", dc_custom, ws_kind, None, None
             in_vc = _is_discord_mic_in_use()
@@ -4051,11 +4060,12 @@ def sync_worker(state: DesktopAppState):
             dc_typing = (now_ts - getattr(state, "_last_dc_type_ts", 0.0)) <= 10.0
             dc_fullscreen = (not game) and _is_foreground_fullscreen()
 
-            if discord_running and not dc_hide and not snoozed and not is_away and not game and (proc_name or "").lower() == "discord.exe":
+            dc_allowed = any(d in cfg.get("allowed_apps", []) for d in DISCORD_PROCS)
+            if discord_running and not dc_hide and not snoozed and not is_away and not game and _is_discord_proc(proc_name):
                 last_dc_focus_ts = now_ts
                 state._last_dc_focus_ts = last_dc_focus_ts
 
-            dc_title_bg = _find_discord_window_title() if (discord_running and not dc_hide and "discord.exe" in cfg.get("allowed_apps", [])) else None
+            dc_title_bg = _find_discord_window_title() if (discord_running and not dc_hide and dc_allowed) else None
             if dc_title_bg:
                 state._last_dc_title = dc_title_bg
             effective_dc_title = dc_title_bg or getattr(state, "_last_dc_title", None) or "Discord"
@@ -4067,8 +4077,8 @@ def sync_worker(state: DesktopAppState):
                 and not dc_hide
                 and not is_away
                 and discord_running
-                and "discord.exe" in cfg.get("allowed_apps", [])
-                and (dc_in_vc or (not game and ((proc_name or "").lower() == "discord.exe" or dc_within_hold)))
+                and dc_allowed
+                and (dc_in_vc or (not game and (_is_discord_proc(proc_name) or dc_within_hold)))
             )
             dc_rpc_state, dc_rpc_detail, dc_channel_key, dc_server_url = (
                 _parse_discord_status(
