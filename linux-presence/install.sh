@@ -14,7 +14,7 @@ if command -v apt-get >/dev/null 2>&1; then
 elif command -v dnf >/dev/null 2>&1; then
   sudo dnf install -y python3 playerctl pulseaudio-utils xdotool xprintidle xprop
 elif command -v pacman >/dev/null 2>&1; then
-  sudo pacman -Sy --needed --noconfirm python playerctl libpulse xdotool xprintidle xorg-xprop
+  sudo pacman -S --needed --noconfirm python playerctl libpulse xdotool xprintidle xorg-xprop
 else
   echo "Warning: install python3, playerctl, pulseaudio-utils (pactl), xdotool, and xprintidle manually."
 fi
@@ -53,6 +53,13 @@ EOF
 
 systemctl --user daemon-reload || true
 systemctl --user enable --now carbon-presence.service || true
+
+if [ -f "$HOME/.config/carbon-presence/config.json" ]; then
+  python3 -c 'import json,pathlib; p=pathlib.Path.home()/".config/carbon-presence/config.json"; d=json.loads(p.read_text()); u=str(d.get("hub_url","")); 
+if "git.carbon.is-a.dev" in u or not u: d["hub_url"]="https://carbon-presence.cleverai001.workers.dev/v1/ingest"; p.write_text(json.dumps(d,indent=2))' 2>/dev/null || true
+fi
+
+systemctl --user restart carbon-presence.service || true
 
 echo ""
 echo "Done. Open http://127.0.0.1:41990 to configure and pair."

@@ -25,7 +25,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import psutil
 
 APP_VERSION = "2.1.0"
-DEFAULT_HUB_URL = "https://git.carbon.is-a.dev/presence/v1/ingest"
+DEFAULT_HUB_URL = "https://carbon-presence.cleverai001.workers.dev/v1/ingest"
 DATA_DIR = os.path.join(os.path.expanduser("~"), ".config", "carbon-presence")
 CONFIG_FILE = os.path.join(DATA_DIR, "config.json")
 USAGE_FILE = os.path.join(DATA_DIR, "app_usage.json")
@@ -759,7 +759,7 @@ def pair_with_code(state: AppState, code: str):
     req = urllib.request.Request(
         f"{base}/v1/pair/claim",
         data=json.dumps({"code": str(code).strip(), "device": "linux"}).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", "User-Agent": "CarbonPresence-Linux/2.1.0"},
         method="POST",
     )
     try:
@@ -801,6 +801,7 @@ def _detect_linux_os():
 def sync_worker(state: AppState):
     local_track = None
     last_push = 0.0
+    last_sig = None
     last_editor_ts = 0.0
     last_dc_focus_ts = 0.0
     last_dc_title = None
@@ -920,7 +921,23 @@ def sync_worker(state: AppState):
             token = str(cfg.get("token") or "").strip()
             hub_url = str(cfg.get("hub_url") or DEFAULT_HUB_URL).strip()
             ok = False
-            if token and hub_url and (now_ts - last_push >= 2.0 or q):
+            sig = json.dumps(
+                [
+                    m.get("kind") if m else None,
+                    m.get("title") if m else None,
+                    m.get("isPaused") if m else None,
+                    bool(game),
+                    game,
+                    ws_app,
+                    ws_label,
+                    ws_detail,
+                    is_away,
+                    hw["battery"].get("percent"),
+                    hw["battery"].get("charging"),
+                ],
+                sort_keys=False,
+            )
+            if token and hub_url and (sig != last_sig or now_ts - last_push >= 20.0 or q):
                 os_id, os_label = _detect_linux_os()
                 payload = {
                     "device": "laptop",
@@ -948,7 +965,7 @@ def sync_worker(state: AppState):
                 req = urllib.request.Request(
                     hub_url,
                     data=json.dumps(payload).encode("utf-8"),
-                    headers={"Content-Type": "application/json", "x-device-token": token},
+                    headers={"Content-Type": "application/json", "x-device-token": token, "User-Agent": "CarbonPresence-Linux/2.1.0"},
                     method="POST",
                 )
                 try:
@@ -960,6 +977,7 @@ def sync_worker(state: AppState):
                 except Exception:
                     ok = False
                 last_push = now_ts
+                last_sig = sig
 
             with state.lock:
                 state.live_media = m
