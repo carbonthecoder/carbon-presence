@@ -372,13 +372,12 @@ _LAST_WAKE_FLUSH_TS = 0.0
 
 
 def get_active_uptime_seconds():
-    # Use the active Windows user logon timestamp (resets only on shutdown/sign-out, never on Wi-Fi drops or agent restarts)
+    # Real hardware uptime since boot (matches Windows Task Manager; avoids psutil.users().started TZ offset bug)
     try:
-        users = psutil.users()
-        if users:
-            started = max(float(u.started) for u in users if getattr(u, "started", 0))
-            if started > 0:
-                return max(0.0, time.time() - started)
+        kernel32.GetTickCount64.restype = ctypes.c_uint64
+        ms = int(kernel32.GetTickCount64())
+        if ms > 0:
+            return ms / 1000.0
     except Exception:
         pass
     try:
