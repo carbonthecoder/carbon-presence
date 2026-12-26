@@ -190,7 +190,6 @@ DEFAULT_CONFIG = {
         "brave.exe",
         "chrome.exe",
         "msedge.exe",
-        "firefox.exe",
         "vlc.exe",
         "mpv.exe",
         "code.exe",
@@ -1187,7 +1186,7 @@ async def _fetch_smtc_media_async(cfg):
         if _paused_track_key != track_key or _paused_track_at_ms is None:
             _paused_track_key = track_key
             _paused_track_at_ms = now_ms
-        if now_ms - _paused_track_at_ms >= 2 * 60 * 1000:
+        if now_ms - _paused_track_at_ms >= 5 * 60 * 1000:
             _suppressed_paused_key = track_key
             _paused_track_key = None
             _paused_track_at_ms = None
