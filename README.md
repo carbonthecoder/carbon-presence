@@ -22,6 +22,6 @@ cp .env.example .env
 docker compose up -d
 ```
 
-## License
+## License(its cool ikr)
 
 MIT
