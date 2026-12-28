@@ -2,7 +2,7 @@
 
 Self-hosted, cross-device presence hub and native clients for Windows, Linux, Android, and Android TV.
 
-## Components
+## Component
 
 - `carbon-presence-rs/` - Native Rust desktop client (`eframe`/`egui`, Win32/SMTC, Linux support) compiled by GitHub Actions
 - `presence-hub/` - Node.js REST, WebSocket, and SVG badge hub with Docker Compose setup
