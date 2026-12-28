@@ -16,7 +16,7 @@ GitHub Actions builds `CarbonPresence-Windows.exe` and `carbon-presence-linux-x8
 
 ## Quick start (hub)
 
-```bash
+```bashs
 cd presence-hub
 cp .env.example .env
 docker compose up -d
